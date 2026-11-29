@@ -3,6 +3,8 @@ namespace MoneyManager.Core.Models.Reports
 	public class BudgetReport
 	{
 		public string Month { get; set; } = string.Empty;
+		/// <summary>ISO currency this report includes. Blank expense currencies count as USD.</summary>
+		public string Currency { get; set; } = Constants.CurrencyConstants.Default;
 		/// <summary>Sum of category groups that spent money. Income and net credits are excluded.</summary>
 		public decimal TotalSpent { get; set; }
 		public int TransactionCount { get; set; }

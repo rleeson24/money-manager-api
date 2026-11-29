@@ -5,6 +5,7 @@ using MoneyManager.API.Configuration;
 using MoneyManager.API.Filters;
 using MoneyManager.API.Infrastructure;
 using MoneyManager.Core.Application.Reports.Queries;
+using MoneyManager.Core.Constants;
 
 namespace MoneyManager.API.Controllers
 {
@@ -25,7 +26,19 @@ namespace MoneyManager.API.Controllers
 		public async Task<IActionResult> GetBudgetReport([FromQuery] string? month, CancellationToken cancellationToken = default)
 		{
 			var userId = UserIdHttpContext.GetRequired(HttpContext);
-			var report = await _mediator.Send(new GetBudgetReportQuery(userId, month ?? string.Empty), cancellationToken);
+			var report = await _mediator.Send(
+				new GetBudgetReportQuery(userId, month ?? string.Empty, CurrencyConstants.Default),
+				cancellationToken);
+			return Ok(report);
+		}
+
+		[HttpGet("cop")]
+		public async Task<IActionResult> GetCopBudgetReport([FromQuery] string? month, CancellationToken cancellationToken = default)
+		{
+			var userId = UserIdHttpContext.GetRequired(HttpContext);
+			var report = await _mediator.Send(
+				new GetBudgetReportQuery(userId, month ?? string.Empty, CurrencyConstants.Cop),
+				cancellationToken);
 			return Ok(report);
 		}
 	}

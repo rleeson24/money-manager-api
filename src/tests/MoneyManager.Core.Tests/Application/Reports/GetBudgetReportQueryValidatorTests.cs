@@ -1,5 +1,6 @@
 using FluentValidation.TestHelper;
 using MoneyManager.Core.Application.Reports.Queries;
+using MoneyManager.Core.Constants;
 using Xunit;
 
 namespace MoneyManager.Core.Tests.Application.Reports;
@@ -13,7 +14,7 @@ public class GetBudgetReportQueryValidatorTests
 	[InlineData("2026-12")]
 	public async Task AcceptsYearMonth(string month)
 	{
-		var result = await _validator.TestValidateAsync(new GetBudgetReportQuery(Guid.NewGuid(), month));
+		var result = await _validator.TestValidateAsync(new GetBudgetReportQuery(Guid.NewGuid(), month, CurrencyConstants.Default));
 
 		result.ShouldNotHaveAnyValidationErrors();
 	}
@@ -27,7 +28,7 @@ public class GetBudgetReportQueryValidatorTests
 	[InlineData("2026/01")]
 	public async Task RejectsInvalidMonth(string month)
 	{
-		var result = await _validator.TestValidateAsync(new GetBudgetReportQuery(Guid.NewGuid(), month));
+		var result = await _validator.TestValidateAsync(new GetBudgetReportQuery(Guid.NewGuid(), month, CurrencyConstants.Default));
 
 		result.ShouldHaveValidationErrorFor(q => q.Month);
 	}
@@ -35,8 +36,30 @@ public class GetBudgetReportQueryValidatorTests
 	[Fact]
 	public async Task RejectsEmptyUser()
 	{
-		var result = await _validator.TestValidateAsync(new GetBudgetReportQuery(Guid.Empty, "2026-01"));
+		var result = await _validator.TestValidateAsync(new GetBudgetReportQuery(Guid.Empty, "2026-01", CurrencyConstants.Default));
 
 		result.ShouldHaveValidationErrorFor(q => q.UserId);
+	}
+
+	[Theory]
+	[InlineData("USD")]
+	[InlineData("usd")]
+	[InlineData("COP")]
+	[InlineData("cop")]
+	public async Task AcceptsSupportedCurrency(string currency)
+	{
+		var result = await _validator.TestValidateAsync(new GetBudgetReportQuery(Guid.NewGuid(), "2026-01", currency));
+
+		result.ShouldNotHaveAnyValidationErrors();
+	}
+
+	[Theory]
+	[InlineData("")]
+	[InlineData("EUR")]
+	public async Task RejectsUnsupportedCurrency(string currency)
+	{
+		var result = await _validator.TestValidateAsync(new GetBudgetReportQuery(Guid.NewGuid(), "2026-01", currency));
+
+		result.ShouldHaveValidationErrorFor(q => q.Currency);
 	}
 }

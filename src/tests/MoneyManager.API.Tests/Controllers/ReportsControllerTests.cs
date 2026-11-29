@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Moq;
 using MoneyManager.API.Controllers;
 using MoneyManager.Core.Application.Reports.Queries;
+using MoneyManager.Core.Constants;
 using MoneyManager.Core.Models.Reports;
 
 namespace MoneyManager.API.Tests.Controllers;
@@ -24,7 +25,9 @@ public class ReportsControllerTests
 		_mediator
 			.Setup(m => m.Send(
 				It.Is<GetBudgetReportQuery>(q =>
-					q.UserId == ControllerTestHelper.DefaultUserId && q.Month == "2026-03"),
+					q.UserId == ControllerTestHelper.DefaultUserId
+					&& q.Month == "2026-03"
+					&& q.Currency == CurrencyConstants.Default),
 				It.IsAny<CancellationToken>()))
 			.ReturnsAsync(report);
 
@@ -47,5 +50,24 @@ public class ReportsControllerTests
 		var result = await _controller.GetBudgetReport(null);
 
 		Assert.IsType<OkObjectResult>(result);
+	}
+
+	[Fact]
+	public async Task GetCopBudgetReport_RequestsCop()
+	{
+		var report = new BudgetReport { Month = "2026-03", Currency = CurrencyConstants.Cop };
+		_mediator
+			.Setup(m => m.Send(
+				It.Is<GetBudgetReportQuery>(q =>
+					q.UserId == ControllerTestHelper.DefaultUserId
+					&& q.Month == "2026-03"
+					&& q.Currency == CurrencyConstants.Cop),
+				It.IsAny<CancellationToken>()))
+			.ReturnsAsync(report);
+
+		var result = await _controller.GetCopBudgetReport("2026-03");
+
+		var ok = Assert.IsType<OkObjectResult>(result);
+		Assert.Same(report, ok.Value);
 	}
 }

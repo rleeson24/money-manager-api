@@ -1,6 +1,7 @@
 using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.Logging;
+using MoneyManager.Core.Constants;
 using MoneyManager.Core.Models;
 using MoneyManager.Core.Models.Reports;
 using MoneyManager.Core.Reports;
@@ -8,7 +9,7 @@ using MoneyManager.Core.Repositories;
 
 namespace MoneyManager.Core.Application.Reports.Queries
 {
-	public record GetBudgetReportQuery(Guid UserId, string Month) : IRequest<BudgetReport>;
+	public record GetBudgetReportQuery(Guid UserId, string Month, string Currency) : IRequest<BudgetReport>;
 
 	public class GetBudgetReportHandler : IRequestHandler<GetBudgetReportQuery, BudgetReport>
 	{
@@ -31,7 +32,10 @@ namespace MoneyManager.Core.Application.Reports.Queries
 
 		public async Task<BudgetReport> Handle(GetBudgetReportQuery request, CancellationToken cancellationToken)
 		{
-			var expenses = await _expenses.ListForUser(request.UserId, request.Month);
+			var currency = CanonicalCurrency(request.Currency);
+			var expenses = (await _expenses.ListForUser(request.UserId, request.Month))
+				.Where(expense => SameCurrency(expense, currency))
+				.ToList();
 			var splitExpenseIds = expenses
 				.Where(e => e.IsSplit)
 				.Select(e => e.Expense_I)
@@ -42,13 +46,29 @@ namespace MoneyManager.Core.Application.Reports.Queries
 				: await _splits.ListByExpenseIds(request.UserId, splitExpenseIds);
 			var categories = await _categories.GetAll(activeOnly: false);
 			var report = BudgetReportBuilder.Build(request.Month, expenses, splits, categories);
+			report.Currency = currency;
 			_logger.LogDebug(
-				"Built budget report for user {UserId} month {Month}: {CategoryCount} categories, spent {TotalSpent}",
+				"Built {Currency} budget report for user {UserId} month {Month}: {CategoryCount} categories, spent {TotalSpent}",
+				currency,
 				request.UserId,
 				request.Month,
 				report.Categories.Count,
 				report.TotalSpent);
 			return report;
+		}
+
+		/// <summary>Blank currency is stored as USD. Comparison ignores case.</summary>
+		internal static string CanonicalCurrency(string? currency) =>
+			string.Equals(currency?.Trim(), CurrencyConstants.Cop, StringComparison.OrdinalIgnoreCase)
+				? CurrencyConstants.Cop
+				: CurrencyConstants.Default;
+
+		internal static bool SameCurrency(Expense expense, string currency)
+		{
+			var value = string.IsNullOrWhiteSpace(expense.Currency)
+				? CurrencyConstants.Default
+				: expense.Currency.Trim();
+			return string.Equals(value, currency, StringComparison.OrdinalIgnoreCase);
 		}
 	}
 
@@ -61,6 +81,11 @@ namespace MoneyManager.Core.Application.Reports.Queries
 				.NotEmpty()
 				.Matches(@"^\d{4}-(0[1-9]|1[0-2])$")
 				.WithMessage("Month must be yyyy-MM.");
+			RuleFor(x => x.Currency)
+				.Must(currency =>
+					string.Equals(currency, CurrencyConstants.Default, StringComparison.OrdinalIgnoreCase)
+					|| string.Equals(currency, CurrencyConstants.Cop, StringComparison.OrdinalIgnoreCase))
+				.WithMessage("Currency must be USD or COP.");
 		}
 	}
 }
