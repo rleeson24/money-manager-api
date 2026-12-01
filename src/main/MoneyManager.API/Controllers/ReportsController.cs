@@ -32,6 +32,25 @@ namespace MoneyManager.API.Controllers
 			return Ok(report);
 		}
 
+		[HttpGet("budget/expenses")]
+		public async Task<IActionResult> GetBudgetExpenses(
+			[FromQuery] string? month,
+			[FromQuery] int? categoryId,
+			[FromQuery] bool includeChildren = false,
+			CancellationToken cancellationToken = default)
+		{
+			var userId = UserIdHttpContext.GetRequired(HttpContext);
+			var lines = await _mediator.Send(
+				new GetBudgetReportExpensesQuery(
+					userId,
+					month ?? string.Empty,
+					CurrencyConstants.Default,
+					categoryId,
+					includeChildren),
+				cancellationToken);
+			return Ok(lines);
+		}
+
 		[HttpGet("cop")]
 		public async Task<IActionResult> GetCopBudgetReport([FromQuery] string? month, CancellationToken cancellationToken = default)
 		{
@@ -40,6 +59,25 @@ namespace MoneyManager.API.Controllers
 				new GetBudgetReportQuery(userId, month ?? string.Empty, CurrencyConstants.Cop),
 				cancellationToken);
 			return Ok(report);
+		}
+
+		[HttpGet("cop/expenses")]
+		public async Task<IActionResult> GetCopBudgetExpenses(
+			[FromQuery] string? month,
+			[FromQuery] int? categoryId,
+			[FromQuery] bool includeChildren = false,
+			CancellationToken cancellationToken = default)
+		{
+			var userId = UserIdHttpContext.GetRequired(HttpContext);
+			var lines = await _mediator.Send(
+				new GetBudgetReportExpensesQuery(
+					userId,
+					month ?? string.Empty,
+					CurrencyConstants.Cop,
+					categoryId,
+					includeChildren),
+				cancellationToken);
+			return Ok(lines);
 		}
 	}
 }

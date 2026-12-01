@@ -264,14 +264,140 @@ public class BudgetReportBuilderTests
 		Assert.Equal(2, groceries.TransactionCount);
 	}
 
-	private static Expense Expense(int id, decimal amount, int? category, bool isSplit = false) =>
+	[Fact]
+	public void ListExpenses_ParentRollup_IncludesDirectAndChildExpenses()
+	{
+		var expenses = new[]
+		{
+			Expense(1, 100m, 4, description: "Rent", date: new DateTime(2026, 1, 10)),
+			Expense(2, 40m, 52, description: "Power", date: new DateTime(2026, 1, 12)),
+			Expense(3, 80m, 6, description: "Store", date: new DateTime(2026, 1, 5))
+		};
+		var categories = new[]
+		{
+			Cat(4, "Housing"),
+			Cat(52, "Electricity", 4),
+			Cat(6, "Groceries")
+		};
+
+		var rolledUp = BudgetReportBuilder.ListExpenses(expenses, NoSplits, categories, 4, includeChildren: true);
+		Assert.Equal(new[] { "Rent", "Power" }, rolledUp.Select(line => line.Description).ToArray());
+		Assert.Equal(140m, rolledUp.Sum(line => line.Amount));
+		Assert.Equal("Housing", rolledUp[0].CategoryName);
+		Assert.Equal("Electricity", rolledUp[1].CategoryName);
+
+		var directOnly = BudgetReportBuilder.ListExpenses(expenses, NoSplits, categories, 4, includeChildren: false);
+		var rent = Assert.Single(directOnly);
+		Assert.Equal("Rent", rent.Description);
+		Assert.Equal(100m, rent.Amount);
+	}
+
+	[Fact]
+	public void ListExpenses_SingleChild_ReturnsOnlyThatCategory()
+	{
+		var expenses = new[]
+		{
+			Expense(1, 100m, 4, description: "Rent"),
+			Expense(2, 40m, 52, description: "Power")
+		};
+		var categories = new[]
+		{
+			Cat(4, "Housing"),
+			Cat(52, "Electricity", 4)
+		};
+
+		var power = Assert.Single(BudgetReportBuilder.ListExpenses(expenses, NoSplits, categories, 52, includeChildren: false));
+		Assert.Equal("Power", power.Description);
+		Assert.Equal(40m, power.Amount);
+		Assert.Equal(52, power.CategoryId);
+	}
+
+	[Fact]
+	public void ListExpenses_SplitLine_UsesSplitDescriptionAndAmount()
+	{
+		var expenses = new[]
+		{
+			Expense(1, 50m, 19, isSplit: true, description: "Walmart", date: new DateTime(2026, 1, 8))
+		};
+		var splits = new[]
+		{
+			Split(1, 30m, 6, "Food"),
+			Split(1, 20m, 21, "Lunch")
+		};
+		var categories = new[]
+		{
+			Cat(19, "Split"),
+			Cat(6, "Groceries"),
+			Cat(7, "Entertainment"),
+			Cat(21, "Dining/Eating Out", 7)
+		};
+
+		var groceries = Assert.Single(BudgetReportBuilder.ListExpenses(expenses, splits, categories, 6, includeChildren: false));
+		Assert.Equal("Food", groceries.Description);
+		Assert.Equal(30m, groceries.Amount);
+
+		var entertainment = Assert.Single(BudgetReportBuilder.ListExpenses(expenses, splits, categories, 7, includeChildren: true));
+		Assert.Equal("Lunch", entertainment.Description);
+		Assert.Equal(20m, entertainment.Amount);
+		Assert.Equal("Dining/Eating Out", entertainment.CategoryName);
+		Assert.DoesNotContain(
+			BudgetReportBuilder.ListExpenses(expenses, splits, categories, 19, includeChildren: false),
+			line => line.Description == "Walmart");
+	}
+
+	[Fact]
+	public void ListExpenses_Uncategorized_ReturnsOnlyExpensesWithoutACategory()
+	{
+		var expenses = new[]
+		{
+			Expense(1, 12m, null, description: "Mystery", date: new DateTime(2026, 1, 3)),
+			Expense(2, 5m, 6, description: "Store", date: new DateTime(2026, 1, 4))
+		};
+		var categories = new[] { Cat(6, "Groceries") };
+
+		var mystery = Assert.Single(BudgetReportBuilder.ListExpenses(expenses, NoSplits, categories, null, includeChildren: false));
+		Assert.Equal("Mystery", mystery.Description);
+		Assert.Equal(12m, mystery.Amount);
+		Assert.Null(mystery.CategoryId);
+		Assert.Equal(BudgetReportBuilder.UncategorizedName, mystery.CategoryName);
+	}
+
+	[Fact]
+	public void ListExpenses_ZeroNetChild_IsOmittedFromTheParent()
+	{
+		var expenses = new[]
+		{
+			Expense(1, 40m, 4, description: "Rent"),
+			Expense(2, 10m, 52, description: "Power"),
+			Expense(3, -10m, 52, description: "Power refund")
+		};
+		var categories = new[]
+		{
+			Cat(4, "Housing"),
+			Cat(52, "Electricity", 4)
+		};
+
+		var rent = Assert.Single(BudgetReportBuilder.ListExpenses(expenses, NoSplits, categories, 4, includeChildren: true));
+		Assert.Equal("Rent", rent.Description);
+		Assert.Equal(40m, rent.Amount);
+		Assert.Empty(BudgetReportBuilder.ListExpenses(expenses, NoSplits, categories, 52, includeChildren: false));
+	}
+
+	private static Expense Expense(
+		int id,
+		decimal amount,
+		int? category,
+		bool isSplit = false,
+		string? description = null,
+		DateTime? date = null) =>
 		new()
 		{
 			Expense_I = id,
 			Amount = amount,
 			Category = category,
 			IsSplit = isSplit,
-			ExpenseDate = new DateTime(2026, 1, 15)
+			ExpenseDescription = description ?? "Expense",
+			ExpenseDate = date ?? new DateTime(2026, 1, 15)
 		};
 
 	private static Category Cat(int id, string name, int? parent = null) =>
@@ -282,11 +408,12 @@ public class BudgetReportBuilderTests
 			ParentCategory_I = parent
 		};
 
-	private static ExpenseSplit Split(int expenseId, decimal amount, int category) =>
+	private static ExpenseSplit Split(int expenseId, decimal amount, int category, string description = "Split") =>
 		new()
 		{
 			Expense_I = expenseId,
 			Amount = amount,
-			Category = category
+			Category = category,
+			Description = description
 		};
 }

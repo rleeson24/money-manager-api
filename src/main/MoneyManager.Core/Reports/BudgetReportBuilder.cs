@@ -120,7 +120,96 @@ namespace MoneyManager.Core.Reports
 			};
 		}
 
+		/// <summary>
+		/// Expenses that make up one report row. A category whose amounts net to zero is omitted,
+		/// matching <see cref="Build"/>. Split purchases contribute each split line.
+		/// </summary>
+		public static IReadOnlyList<BudgetReportExpense> ListExpenses(
+			IReadOnlyList<Expense> expenses,
+			IReadOnlyList<ExpenseSplit> splits,
+			IReadOnlyList<Category> categories,
+			int? categoryId,
+			bool includeChildren)
+		{
+			var categoryById = categories.ToDictionary(c => c.Category_I);
+			var splitsByExpense = splits
+				.GroupBy(s => s.Expense_I)
+				.ToDictionary(g => g.Key, g => (IReadOnlyList<ExpenseSplit>)g.ToList());
+
+			var contributions = new List<Contribution>();
+			foreach (var expense in expenses)
+			{
+				if (expense.IsSplit
+					&& splitsByExpense.TryGetValue(expense.Expense_I, out var expenseSplits)
+					&& expenseSplits.Count > 0)
+				{
+					foreach (var split in expenseSplits)
+					{
+						contributions.Add(new Contribution(
+							expense.ExpenseDate,
+							split.Description,
+							split.Amount,
+							split.Category));
+					}
+				}
+				else
+				{
+					contributions.Add(new Contribution(
+						expense.ExpenseDate,
+						expense.ExpenseDescription,
+						expense.Amount,
+						expense.Category));
+				}
+			}
+
+			var active = contributions
+				.GroupBy(line => line.CategoryId)
+				.Where(group => group.Sum(line => line.Amount) != 0m)
+				.SelectMany(group => group)
+				.Where(line => InScope(line.CategoryId, categoryId, includeChildren, categoryById))
+				.OrderBy(line => line.Date)
+				.ThenBy(line => line.Description, StringComparer.OrdinalIgnoreCase)
+				.Select(line => new BudgetReportExpense
+				{
+					Date = line.Date,
+					Description = line.Description,
+					Amount = line.Amount,
+					CategoryId = line.CategoryId,
+					CategoryName = CategoryName(line.CategoryId, categoryById)
+				})
+				.ToList();
+
+			return active;
+		}
+
 		public static string UnknownName(int categoryId) => $"Unknown category ({categoryId})";
+
+		private static bool InScope(
+			int? lineCategoryId,
+			int? categoryId,
+			bool includeChildren,
+			IReadOnlyDictionary<int, Category> categoryById)
+		{
+			if (categoryId == null)
+				return lineCategoryId == null;
+			if (lineCategoryId == categoryId)
+				return true;
+			if (!includeChildren || lineCategoryId == null)
+				return false;
+			return categoryById.TryGetValue(lineCategoryId.Value, out var category)
+				&& category.ParentCategory_I == categoryId;
+		}
+
+		private static string CategoryName(int? categoryId, IReadOnlyDictionary<int, Category> categoryById)
+		{
+			if (categoryId == null)
+				return UncategorizedName;
+			return categoryById.TryGetValue(categoryId.Value, out var category)
+				? category.Name
+				: UnknownName(categoryId.Value);
+		}
+
+		private sealed record Contribution(DateTime Date, string Description, decimal Amount, int? CategoryId);
 
 		private static GroupBuilder GroupFor(Dictionary<int, GroupBuilder> groups, Category category)
 		{

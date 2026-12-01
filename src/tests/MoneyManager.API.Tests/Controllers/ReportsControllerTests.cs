@@ -70,4 +70,46 @@ public class ReportsControllerTests
 		var ok = Assert.IsType<OkObjectResult>(result);
 		Assert.Same(report, ok.Value);
 	}
+
+	[Fact]
+	public async Task GetBudgetExpenses_RequestsUsdLinesForTheCategory()
+	{
+		var lines = new List<BudgetReportExpense> { new() { Description = "Rent", Amount = 10m } };
+		_mediator
+			.Setup(m => m.Send(
+				It.Is<GetBudgetReportExpensesQuery>(q =>
+					q.UserId == ControllerTestHelper.DefaultUserId
+					&& q.Month == "2026-03"
+					&& q.Currency == CurrencyConstants.Default
+					&& q.CategoryId == 4
+					&& q.IncludeChildren),
+				It.IsAny<CancellationToken>()))
+			.ReturnsAsync(lines);
+
+		var result = await _controller.GetBudgetExpenses("2026-03", 4, includeChildren: true);
+
+		var ok = Assert.IsType<OkObjectResult>(result);
+		Assert.Same(lines, ok.Value);
+	}
+
+	[Fact]
+	public async Task GetCopBudgetExpenses_RequestsCopLinesWithoutACategory()
+	{
+		var lines = new List<BudgetReportExpense>();
+		_mediator
+			.Setup(m => m.Send(
+				It.Is<GetBudgetReportExpensesQuery>(q =>
+					q.UserId == ControllerTestHelper.DefaultUserId
+					&& q.Month == "2026-03"
+					&& q.Currency == CurrencyConstants.Cop
+					&& q.CategoryId == null
+					&& !q.IncludeChildren),
+				It.IsAny<CancellationToken>()))
+			.ReturnsAsync(lines);
+
+		var result = await _controller.GetCopBudgetExpenses("2026-03", null, includeChildren: false);
+
+		var ok = Assert.IsType<OkObjectResult>(result);
+		Assert.Same(lines, ok.Value);
+	}
 }
