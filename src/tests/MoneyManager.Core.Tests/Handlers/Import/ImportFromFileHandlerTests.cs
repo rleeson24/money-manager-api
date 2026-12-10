@@ -90,13 +90,13 @@ public class ImportFromFileHandlerTests : HandlerBase<ImportFromFileHandler>
 					new DateTime(2025, 3, 16),
 					_paymentMethodId))
 				.ReturnsAsync(Array.Empty<Expense>());
-			_expenseRepository.Setup(r => r.Create(_userId, It.IsAny<CreateExpenseModel>())).ReturnsAsync(_createdExpense);
+			_expenseRepository.Setup(r => r.Create(_userId, _userId, It.IsAny<CreateExpenseModel>())).ReturnsAsync(_createdExpense);
 		}
 
 		protected override async Task ExecuteTestMethodAsync()
 		{
 			_result = await SubjectUnderTest.Handle(
-				new ImportFromFileCommand(_userId, _fileContent, _format, _importSource, _paymentMethodId), _ct);
+				new ImportFromFileCommand(_userId, _userId, _fileContent, _format, _importSource, _paymentMethodId), _ct);
 		}
 	}
 
@@ -127,7 +127,7 @@ public class ImportFromFileHandlerTests : HandlerBase<ImportFromFileHandler>
 		protected override async Task ExecuteTestMethodAsync()
 		{
 			_result = await SubjectUnderTest.Handle(
-				new ImportFromFileCommand(_userId, _fileContent, _format, _importSource, _paymentMethodId), _ct);
+				new ImportFromFileCommand(_userId, _userId, _fileContent, _format, _importSource, _paymentMethodId), _ct);
 		}
 	}
 
@@ -163,7 +163,7 @@ public class ImportFromFileHandlerTests : HandlerBase<ImportFromFileHandler>
 		protected override async Task ExecuteTestMethodAsync()
 		{
 			_result = await SubjectUnderTest.Handle(
-				new ImportFromFileCommand(_userId, _fileContent, _format, _importSource, _paymentMethodId), _ct);
+				new ImportFromFileCommand(_userId, _userId, _fileContent, _format, _importSource, _paymentMethodId), _ct);
 		}
 	}
 
@@ -195,7 +195,7 @@ public class ImportFromFileHandlerTests : HandlerBase<ImportFromFileHandler>
 		{
 			_thrownException = await Record.ExceptionAsync(() =>
 				SubjectUnderTest.Handle(
-					new ImportFromFileCommand(_userId, _fileContent, _format, _importSource, _paymentMethodId), _ct));
+					new ImportFromFileCommand(_userId, _userId, _fileContent, _format, _importSource, _paymentMethodId), _ct));
 		}
 	}
 

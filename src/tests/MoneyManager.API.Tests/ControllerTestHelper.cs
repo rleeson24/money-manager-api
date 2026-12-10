@@ -16,7 +16,10 @@ public static class ControllerTestHelper
 	{
 		var httpContext = new DefaultHttpContext();
 		if (userId.HasValue)
+		{
 			httpContext.Items[UserIdHttpContext.ItemKey] = userId.Value;
+			httpContext.Items[HouseholdIdHttpContext.ItemKey] = userId.Value;
+		}
 		return httpContext;
 	}
 

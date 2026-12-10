@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 namespace MoneyManager.Core.Application.Expenses.Queries
 {
 	public record GetExpensesQuery(
-		Guid UserId,
+		Guid HouseholdId,
 		string? Month = null,
 		int? PaymentMethod = null,
 		bool? DatePaidNull = null,
@@ -40,14 +40,14 @@ namespace MoneyManager.Core.Application.Expenses.Queries
 			{
 				var categoryIds = await ResolveCategoryIds(request.Category, request.IncludeChildCategories);
 				var expenses = await _repository.SearchForUser(
-					request.UserId,
+					request.HouseholdId,
 					request.FromDate!.Value,
 					request.ToDate!.Value,
 					string.IsNullOrWhiteSpace(request.Search) ? null : request.Search.Trim(),
 					categoryIds);
 				_logger.LogDebug(
 					"Searched {Count} expenses for user {UserId} (from={FromDate}, to={ToDate})",
-					expenses.Count, request.UserId, request.FromDate, request.ToDate);
+					expenses.Count, request.HouseholdId, request.FromDate, request.ToDate);
 				return expenses;
 			}
 
@@ -58,17 +58,17 @@ namespace MoneyManager.Core.Application.Expenses.Queries
 			if (useFilters)
 			{
 				var expenses = await _repository.ListForUserWithFilters(
-					request.UserId, request.PaymentMethod, request.DatePaidNull, request.Currency);
+					request.HouseholdId, request.PaymentMethod, request.DatePaidNull, request.Currency);
 				_logger.LogDebug(
 					"Fetched {Count} filtered expenses for user {UserId}",
-					expenses.Count, request.UserId);
+					expenses.Count, request.HouseholdId);
 				return expenses;
 			}
 
-			var list = await _repository.ListForUser(request.UserId, request.Month);
+			var list = await _repository.ListForUser(request.HouseholdId, request.Month);
 			_logger.LogDebug(
 				"Fetched {Count} expenses for user {UserId} (month={Month})",
-				list.Count, request.UserId, request.Month ?? "all");
+				list.Count, request.HouseholdId, request.Month ?? "all");
 			return list;
 		}
 
@@ -97,7 +97,7 @@ namespace MoneyManager.Core.Application.Expenses.Queries
 	{
 		public GetExpensesQueryValidator()
 		{
-			RuleFor(x => x.UserId).NotEmpty();
+			RuleFor(x => x.HouseholdId).NotEmpty();
 
 			RuleFor(x => x)
 				.Must(query =>

@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 
 namespace MoneyManager.Core.Application.ExpenseSplits.Queries
 {
-	public record GetExpenseSplitsQuery(int ExpenseId, Guid UserId) : IRequest<IReadOnlyList<ExpenseSplit>>;
+	public record GetExpenseSplitsQuery(int ExpenseId, Guid HouseholdId) : IRequest<IReadOnlyList<ExpenseSplit>>;
 
 	public class GetExpenseSplitsHandler : IRequestHandler<GetExpenseSplitsQuery, IReadOnlyList<ExpenseSplit>>
 	{
@@ -20,8 +20,8 @@ namespace MoneyManager.Core.Application.ExpenseSplits.Queries
 
 		public async Task<IReadOnlyList<ExpenseSplit>> Handle(GetExpenseSplitsQuery request, CancellationToken cancellationToken)
 		{
-			var splits = await _repository.GetByExpenseId(request.ExpenseId, request.UserId);
-			_logger.LogDebug("Fetched {Count} splits for expense {ExpenseId}, user {UserId}", splits.Count, request.ExpenseId, request.UserId);
+			var splits = await _repository.GetByExpenseId(request.ExpenseId, request.HouseholdId);
+			_logger.LogDebug("Fetched {Count} splits for expense {ExpenseId}, user {UserId}", splits.Count, request.ExpenseId, request.HouseholdId);
 			return splits;
 		}
 	}

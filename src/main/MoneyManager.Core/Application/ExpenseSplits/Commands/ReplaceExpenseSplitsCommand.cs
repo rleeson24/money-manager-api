@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace MoneyManager.Core.Application.ExpenseSplits.Commands
 {
-	public record ReplaceExpenseSplitsCommand(int ExpenseId, Guid UserId, ReplaceExpenseSplitsRequest Request) : IRequest<ReplaceSplitsResult>;
+	public record ReplaceExpenseSplitsCommand(int ExpenseId, Guid HouseholdId, Guid UserId, ReplaceExpenseSplitsRequest Request) : IRequest<ReplaceSplitsResult>;
 
 	public class ReplaceExpenseSplitsHandler : IRequestHandler<ReplaceExpenseSplitsCommand, ReplaceSplitsResult>
 	{
@@ -27,16 +27,16 @@ namespace MoneyManager.Core.Application.ExpenseSplits.Commands
 
 		public async Task<ReplaceSplitsResult> Handle(ReplaceExpenseSplitsCommand request, CancellationToken cancellationToken)
 		{
-			var expense = await _expenseRepository.Get(request.ExpenseId, request.UserId);
+			var expense = await _expenseRepository.Get(request.ExpenseId, request.HouseholdId);
 			if (expense == null)
 			{
-				_logger.LogWarning("Replace splits failed: expense {ExpenseId} not found for user {UserId}", request.ExpenseId, request.UserId);
+				_logger.LogWarning("Replace splits failed: expense {ExpenseId} not found for household {HouseholdId}", request.ExpenseId, request.HouseholdId);
 				return ReplaceSplitsResult.Failure("Expense not found.");
 			}
 
 			var parentAmount = expense.Amount;
 			var items = request.Request.Splits ?? new List<ReplaceExpenseSplitItemModel>();
-			var result = await _splitRepository.ReplaceByExpenseId(request.ExpenseId, request.UserId, parentAmount, items);
+			var result = await _splitRepository.ReplaceByExpenseId(request.ExpenseId, request.HouseholdId, request.UserId, parentAmount, items);
 			if (result.IsSuccess)
 			{
 				_logger.LogInformation(
@@ -58,6 +58,7 @@ namespace MoneyManager.Core.Application.ExpenseSplits.Commands
 		public ReplaceExpenseSplitsCommandValidator()
 		{
 			RuleFor(x => x.ExpenseId).GreaterThan(0);
+			RuleFor(x => x.HouseholdId).NotEmpty();
 			RuleFor(x => x.UserId).NotEmpty();
 		}
 	}

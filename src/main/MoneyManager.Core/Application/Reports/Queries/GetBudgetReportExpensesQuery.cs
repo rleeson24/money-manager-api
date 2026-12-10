@@ -10,7 +10,7 @@ using MoneyManager.Core.Repositories;
 namespace MoneyManager.Core.Application.Reports.Queries
 {
 	public record GetBudgetReportExpensesQuery(
-		Guid UserId,
+		Guid HouseholdId,
 		string Month,
 		string Currency,
 		int? CategoryId,
@@ -40,7 +40,7 @@ namespace MoneyManager.Core.Application.Reports.Queries
 			CancellationToken cancellationToken)
 		{
 			var currency = GetBudgetReportHandler.CanonicalCurrency(request.Currency);
-			var expenses = (await _expenses.ListForUser(request.UserId, request.Month))
+			var expenses = (await _expenses.ListForUser(request.HouseholdId, request.Month))
 				.Where(expense => GetBudgetReportHandler.SameCurrency(expense, currency))
 				.ToList();
 			var splitExpenseIds = expenses
@@ -50,7 +50,7 @@ namespace MoneyManager.Core.Application.Reports.Queries
 				.ToList();
 			var splits = splitExpenseIds.Count == 0
 				? Array.Empty<ExpenseSplit>()
-				: await _splits.ListByExpenseIds(request.UserId, splitExpenseIds);
+				: await _splits.ListByExpenseIds(request.HouseholdId, splitExpenseIds);
 			var categories = await _categories.GetAll(activeOnly: false);
 			var lines = BudgetReportBuilder.ListExpenses(
 				expenses,
@@ -62,7 +62,7 @@ namespace MoneyManager.Core.Application.Reports.Queries
 				"Listed {Count} {Currency} budget expenses for user {UserId} month {Month} category {CategoryId}",
 				lines.Count,
 				currency,
-				request.UserId,
+				request.HouseholdId,
 				request.Month,
 				request.CategoryId);
 			return lines;
@@ -73,7 +73,7 @@ namespace MoneyManager.Core.Application.Reports.Queries
 	{
 		public GetBudgetReportExpensesQueryValidator()
 		{
-			RuleFor(x => x.UserId).NotEmpty();
+			RuleFor(x => x.HouseholdId).NotEmpty();
 			RuleFor(x => x.Month)
 				.NotEmpty()
 				.Matches(@"^\d{4}-(0[1-9]|1[0-2])$")

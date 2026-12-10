@@ -28,6 +28,7 @@ public class ExpenseSplitMapperTests : TestBase<ExpenseSplitMapper>
 				["Id"] = 7,
 				["Expense_I"] = 2,
 				["UserId"] = UserId,
+				["HouseholdId"] = UserId,
 				["Description"] = "Food portion",
 				["Amount"] = 25.75m,
 				["Category"] = 19,

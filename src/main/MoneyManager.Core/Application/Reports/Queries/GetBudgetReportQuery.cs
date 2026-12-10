@@ -9,7 +9,7 @@ using MoneyManager.Core.Repositories;
 
 namespace MoneyManager.Core.Application.Reports.Queries
 {
-	public record GetBudgetReportQuery(Guid UserId, string Month, string Currency) : IRequest<BudgetReport>;
+	public record GetBudgetReportQuery(Guid HouseholdId, string Month, string Currency) : IRequest<BudgetReport>;
 
 	public class GetBudgetReportHandler : IRequestHandler<GetBudgetReportQuery, BudgetReport>
 	{
@@ -33,7 +33,7 @@ namespace MoneyManager.Core.Application.Reports.Queries
 		public async Task<BudgetReport> Handle(GetBudgetReportQuery request, CancellationToken cancellationToken)
 		{
 			var currency = CanonicalCurrency(request.Currency);
-			var expenses = (await _expenses.ListForUser(request.UserId, request.Month))
+			var expenses = (await _expenses.ListForUser(request.HouseholdId, request.Month))
 				.Where(expense => SameCurrency(expense, currency))
 				.ToList();
 			var splitExpenseIds = expenses
@@ -43,14 +43,14 @@ namespace MoneyManager.Core.Application.Reports.Queries
 				.ToList();
 			var splits = splitExpenseIds.Count == 0
 				? Array.Empty<ExpenseSplit>()
-				: await _splits.ListByExpenseIds(request.UserId, splitExpenseIds);
+				: await _splits.ListByExpenseIds(request.HouseholdId, splitExpenseIds);
 			var categories = await _categories.GetAll(activeOnly: false);
 			var report = BudgetReportBuilder.Build(request.Month, expenses, splits, categories);
 			report.Currency = currency;
 			_logger.LogDebug(
 				"Built {Currency} budget report for user {UserId} month {Month}: {CategoryCount} categories, spent {TotalSpent}",
 				currency,
-				request.UserId,
+				request.HouseholdId,
 				request.Month,
 				report.Categories.Count,
 				report.TotalSpent);
@@ -76,7 +76,7 @@ namespace MoneyManager.Core.Application.Reports.Queries
 	{
 		public GetBudgetReportQueryValidator()
 		{
-			RuleFor(x => x.UserId).NotEmpty();
+			RuleFor(x => x.HouseholdId).NotEmpty();
 			RuleFor(x => x.Month)
 				.NotEmpty()
 				.Matches(@"^\d{4}-(0[1-9]|1[0-2])$")

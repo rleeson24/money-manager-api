@@ -48,14 +48,14 @@ public class ReplaceExpenseSplitsHandlerTests : HandlerBase<ReplaceExpenseSplits
 		public Success_Setup()
 		{
 			_expenseRepository.Setup(r => r.Get(_expenseId, _userId)).ReturnsAsync(_expense);
-			_splitRepository.Setup(r => r.ReplaceByExpenseId(_expenseId, _userId, _expense.Amount, _request.Splits))
+			_splitRepository.Setup(r => r.ReplaceByExpenseId(_expenseId, _userId, _userId, _expense.Amount, _request.Splits))
 				.ReturnsAsync(ReplaceSplitsResult.Success(_splits));
 		}
 
 		protected override async Task ExecuteTestMethodAsync()
 		{
 			_result = await SubjectUnderTest.Handle(
-				new ReplaceExpenseSplitsCommand(_expenseId, _userId, _request), _ct);
+				new ReplaceExpenseSplitsCommand(_expenseId, _userId, _userId, _request), _ct);
 		}
 	}
 
@@ -82,7 +82,7 @@ public class ReplaceExpenseSplitsHandlerTests : HandlerBase<ReplaceExpenseSplits
 		protected override async Task ExecuteTestMethodAsync()
 		{
 			_result = await SubjectUnderTest.Handle(
-				new ReplaceExpenseSplitsCommand(_expenseId, _userId, _request), _ct);
+				new ReplaceExpenseSplitsCommand(_expenseId, _userId, _userId, _request), _ct);
 		}
 	}
 
@@ -105,14 +105,14 @@ public class ReplaceExpenseSplitsHandlerTests : HandlerBase<ReplaceExpenseSplits
 		{
 			_validationError = "Split amounts must sum to parent amount.";
 			_expenseRepository.Setup(r => r.Get(_expenseId, _userId)).ReturnsAsync(_expense);
-			_splitRepository.Setup(r => r.ReplaceByExpenseId(_expenseId, _userId, _expense.Amount, _request.Splits))
+			_splitRepository.Setup(r => r.ReplaceByExpenseId(_expenseId, _userId, _userId, _expense.Amount, _request.Splits))
 				.ReturnsAsync(ReplaceSplitsResult.Failure(_validationError));
 		}
 
 		protected override async Task ExecuteTestMethodAsync()
 		{
 			_result = await SubjectUnderTest.Handle(
-				new ReplaceExpenseSplitsCommand(_expenseId, _userId, _request), _ct);
+				new ReplaceExpenseSplitsCommand(_expenseId, _userId, _userId, _request), _ct);
 		}
 	}
 
@@ -132,14 +132,14 @@ public class ReplaceExpenseSplitsHandlerTests : HandlerBase<ReplaceExpenseSplits
 		{
 			_expectedException = new InvalidOperationException("replace failed");
 			_expenseRepository.Setup(r => r.Get(_expenseId, _userId)).ReturnsAsync(_expense);
-			_splitRepository.Setup(r => r.ReplaceByExpenseId(_expenseId, _userId, _expense.Amount, _request.Splits))
+			_splitRepository.Setup(r => r.ReplaceByExpenseId(_expenseId, _userId, _userId, _expense.Amount, _request.Splits))
 				.ThrowsAsync(_expectedException);
 		}
 
 		protected override async Task ExecuteTestMethodAsync()
 		{
 			_thrownException = await Record.ExceptionAsync(() =>
-				SubjectUnderTest.Handle(new ReplaceExpenseSplitsCommand(_expenseId, _userId, _request), _ct));
+				SubjectUnderTest.Handle(new ReplaceExpenseSplitsCommand(_expenseId, _userId, _userId, _request), _ct));
 		}
 	}
 

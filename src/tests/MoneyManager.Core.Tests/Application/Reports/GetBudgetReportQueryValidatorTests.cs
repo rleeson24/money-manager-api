@@ -38,7 +38,7 @@ public class GetBudgetReportQueryValidatorTests
 	{
 		var result = await _validator.TestValidateAsync(new GetBudgetReportQuery(Guid.Empty, "2026-01", CurrencyConstants.Default));
 
-		result.ShouldHaveValidationErrorFor(q => q.UserId);
+		result.ShouldHaveValidationErrorFor(q => q.HouseholdId);
 	}
 
 	[Theory]

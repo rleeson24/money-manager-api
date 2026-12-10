@@ -90,8 +90,8 @@ internal sealed class AspireSqlDevelopmentBootstrap : IHostedService
 		var paymentMethodMap = await BuildPaymentMethodMapAsync(cancellationToken).ConfigureAwait(false);
 
 		var expenseCountObj = await _db.ExecuteScalar(
-			"SELECT COUNT(*) FROM dbo.Expenses WHERE UserId = @UserId",
-			[new SqlParameter("@UserId", seedUserId)]).ConfigureAwait(false);
+			"SELECT COUNT(*) FROM dbo.Expenses WHERE HouseholdId = @HouseholdId",
+			[new SqlParameter("@HouseholdId", seedUserId)]).ConfigureAwait(false);
 		var expenseCount = expenseCountObj != null ? Convert.ToInt32(expenseCountObj) : 0;
 		if (expenseCount > 0)
 		{
@@ -120,12 +120,13 @@ internal sealed class AspireSqlDevelopmentBootstrap : IHostedService
 
 			var dbCategoryId = categoryMap[split.Category];
 			await _db.ExecuteScalar(
-				@"INSERT INTO dbo.Expenses_split (Expense_I, UserId, Description, Amount, Category, CreatedDateTime)
-				  VALUES (@Expense_I, @UserId, @Description, @Amount, @Category, @CreatedDateTime);
+				@"INSERT INTO dbo.Expenses_split (Expense_I, UserId, HouseholdId, Description, Amount, Category, CreatedDateTime)
+				  VALUES (@Expense_I, @UserId, @HouseholdId, @Description, @Amount, @Category, @CreatedDateTime);
 				  SELECT CAST(SCOPE_IDENTITY() AS INT);",
 				[
 					new SqlParameter("@Expense_I", dbExpenseId),
 					new SqlParameter("@UserId", seedUserId),
+					new SqlParameter("@HouseholdId", seedUserId),
 					new SqlParameter("@Description", split.Description),
 					new SqlParameter("@Amount", split.Amount),
 					new SqlParameter("@Category", dbCategoryId),
@@ -369,8 +370,8 @@ internal sealed class AspireSqlDevelopmentBootstrap : IHostedService
 	{
 		cancellationToken.ThrowIfCancellationRequested();
 		var createdBy = string.IsNullOrEmpty(e.CreatedBy) ? seedUserId.ToString() : e.CreatedBy;
-		var sql = @"INSERT INTO dbo.Expenses (ExpenseDate, Expense, Amount, PaymentMethod, Category, DatePaid, UserId, IsSplit, CreatedDate, ModifiedDate, CreatedBy)
-			VALUES (@ExpenseDate, @Expense, @Amount, @PaymentMethod, @Category, @DatePaid, @UserId, @IsSplit, @CreatedDate, @ModifiedDate, @CreatedBy);
+		var sql = @"INSERT INTO dbo.Expenses (ExpenseDate, Expense, Amount, PaymentMethod, Category, DatePaid, UserId, HouseholdId, IsSplit, CreatedDate, ModifiedDate, CreatedBy)
+			VALUES (@ExpenseDate, @Expense, @Amount, @PaymentMethod, @Category, @DatePaid, @UserId, @HouseholdId, @IsSplit, @CreatedDate, @ModifiedDate, @CreatedBy);
 			SELECT CAST(SCOPE_IDENTITY() AS INT);";
 
 		object paymentMethodSql = DBNull.Value;
@@ -398,6 +399,7 @@ internal sealed class AspireSqlDevelopmentBootstrap : IHostedService
 				new SqlParameter("@Category", (object?)categoryDb ?? DBNull.Value),
 				new SqlParameter("@DatePaid", (object?)e.DatePaid ?? DBNull.Value),
 				new SqlParameter("@UserId", seedUserId),
+				new SqlParameter("@HouseholdId", seedUserId),
 				new SqlParameter("@IsSplit", e.IsSplit),
 				new SqlParameter("@CreatedDate", e.CreatedDateTime),
 				new SqlParameter("@ModifiedDate", e.ModifiedDateTime),

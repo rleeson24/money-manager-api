@@ -35,6 +35,7 @@ namespace MoneyManager.API.Controllers
 			[FromForm] int? paymentMethodId,
 			CancellationToken cancellationToken)
 		{
+			var householdId = HouseholdIdHttpContext.GetRequired(HttpContext);
 			var userId = UserIdHttpContext.GetRequired(HttpContext);
 			var safeFileName = CsvUploadValidator.SanitizeFileNameForLogging(file?.FileName);
 
@@ -70,6 +71,7 @@ namespace MoneyManager.API.Controllers
 			await using var stream = file.OpenReadStream();
 			var result = await _mediator.Send(
 				new ImportFromFileCommand(
+					householdId,
 					userId,
 					stream,
 					format?.Trim() ?? string.Empty,
@@ -90,7 +92,7 @@ namespace MoneyManager.API.Controllers
 		[HttpGet("last-import-dates")]
 		public async Task<IActionResult> GetLastImportDates([FromQuery] string? paymentMethodIds, CancellationToken cancellationToken = default)
 		{
-			var userId = UserIdHttpContext.GetRequired(HttpContext);
+			var householdId = HouseholdIdHttpContext.GetRequired(HttpContext);
 
 			var ids = new List<int>();
 			if (!string.IsNullOrWhiteSpace(paymentMethodIds))
@@ -102,7 +104,7 @@ namespace MoneyManager.API.Controllers
 				}
 			}
 
-			var results = await _mediator.Send(new GetLastImportDatesQuery(userId, ids), cancellationToken);
+			var results = await _mediator.Send(new GetLastImportDatesQuery(householdId, ids), cancellationToken);
 			return Ok(results);
 		}
 	}

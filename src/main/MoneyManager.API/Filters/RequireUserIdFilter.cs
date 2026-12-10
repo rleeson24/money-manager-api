@@ -15,14 +15,15 @@ namespace MoneyManager.API.Filters
 
 		public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
 		{
-			var userId = _resolveUserId.Resolve(context.HttpContext.User);
-			if (userId == null)
+			var access = await _resolveUserId.ResolveAsync(context.HttpContext.User);
+			if (access == null)
 			{
 				context.Result = ApiResults.Unauthorized();
 				return;
 			}
 
-			context.HttpContext.Items[UserIdHttpContext.ItemKey] = userId.Value;
+			context.HttpContext.Items[UserIdHttpContext.ItemKey] = access.Value.UserId;
+			context.HttpContext.Items[HouseholdIdHttpContext.ItemKey] = access.Value.HouseholdId;
 			await next();
 		}
 	}

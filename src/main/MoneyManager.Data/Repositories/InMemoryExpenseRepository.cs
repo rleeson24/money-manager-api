@@ -26,22 +26,22 @@ namespace MoneyManager.Data.Repositories
 			_patchApplicator = patchApplicator;
 		}
 
-		public Task<Expense?> Get(int id, Guid userId) =>
-			Task.FromResult(_store.GetExpenseById(id, userId));
+		public Task<Expense?> Get(int id, Guid householdId) =>
+			Task.FromResult(_store.GetExpenseById(id, householdId));
 
-		public Task<IReadOnlyList<Expense>> ListForUser(Guid userId, string? month = null)
+		public Task<IReadOnlyList<Expense>> ListForUser(Guid householdId, string? month = null)
 		{
-			var list = _store.GetExpensesFiltered(userId, month, null, null);
+			var list = _store.GetExpensesFiltered(householdId, month, null, null);
 			return Task.FromResult<IReadOnlyList<Expense>>(list);
 		}
 
-		public Task<IReadOnlyList<Expense>> ListForUserWithFilters(Guid userId, int? paymentMethod = null, bool? datePaidNull = null, string? currency = null)
+		public Task<IReadOnlyList<Expense>> ListForUserWithFilters(Guid householdId, int? paymentMethod = null, bool? datePaidNull = null, string? currency = null)
 		{
-			var list = _store.GetExpensesFiltered(userId, null, paymentMethod, datePaidNull, currency);
+			var list = _store.GetExpensesFiltered(householdId, null, paymentMethod, datePaidNull, currency);
 			return Task.FromResult<IReadOnlyList<Expense>>(list);
 		}
 
-		public Task<Expense?> Create(Guid userId, CreateExpenseModel model)
+		public Task<Expense?> Create(Guid householdId, Guid userId, CreateExpenseModel model)
 		{
 			var now = _nowProvider.UtcNow;
 			var expense = new Expense
@@ -58,15 +58,16 @@ namespace MoneyManager.Data.Repositories
 				ModifiedDateTime = now,
 				IsSplit = model.IsSplit,
 				ExcludeFromCredit = model.ExcludeFromCredit,
+				UserId = userId,
 				CreatedBy = model.CreatedBy ?? userId.ToString()
 			};
-			var added = _store.AddExpense(userId, expense);
+			var added = _store.AddExpense(householdId, expense);
 			return Task.FromResult<Expense?>(added);
 		}
 
-		public Task<UpdateExpenseResult> Update(int id, Guid userId, Expense expense)
+		public Task<UpdateExpenseResult> Update(int id, Guid householdId, Expense expense)
 		{
-			var existing = _store.GetExpenseById(id, userId);
+			var existing = _store.GetExpenseById(id, householdId);
 			if (existing == null) return Task.FromResult(UpdateExpenseResult.NotFound());
 			if (!ExpenseConcurrency.ModifiedUtcMillisEqual(existing.ModifiedDateTime, expense.ModifiedDateTime))
 				return Task.FromResult(UpdateExpenseResult.Conflict(existing));
@@ -84,50 +85,51 @@ namespace MoneyManager.Data.Repositories
 				ModifiedDateTime = expense.ModifiedDateTime,
 				IsSplit = expense.IsSplit,
 				ExcludeFromCredit = expense.ExcludeFromCredit,
+				UserId = existing.UserId,
 				CreatedBy = existing.CreatedBy
 			};
-			if (!_store.UpdateExpense(id, userId, toSave))
+			if (!_store.UpdateExpense(id, householdId, toSave))
 				return Task.FromResult(UpdateExpenseResult.NotFound());
 			return Task.FromResult(UpdateExpenseResult.Success(toSave));
 		}
 
-		public Task<UpdateExpenseResult> Patch(int id, Guid userId, Dictionary<string, object?> updates, DateTime? expectedModifiedDateTime)
+		public Task<UpdateExpenseResult> Patch(int id, Guid householdId, Dictionary<string, object?> updates, DateTime? expectedModifiedDateTime)
 		{
-			var current = _store.GetExpenseById(id, userId);
+			var current = _store.GetExpenseById(id, householdId);
 			if (current == null) return Task.FromResult(UpdateExpenseResult.NotFound());
 			if (expectedModifiedDateTime.HasValue
 				&& !ExpenseConcurrency.ModifiedUtcMillisEqual(current.ModifiedDateTime, expectedModifiedDateTime.Value))
 				return Task.FromResult(UpdateExpenseResult.Conflict(current));
 			var patched = _patchApplicator.Apply(current, updates, _nowProvider.UtcNow);
-			if (!_store.UpdateExpense(id, userId, patched))
+			if (!_store.UpdateExpense(id, householdId, patched))
 				return Task.FromResult(UpdateExpenseResult.NotFound());
 			return Task.FromResult(UpdateExpenseResult.Success(patched));
 		}
 
-		public Task<bool> Delete(int id, Guid userId) =>
-			Task.FromResult(_store.RemoveExpense(id, userId));
+		public Task<bool> Delete(int id, Guid householdId) =>
+			Task.FromResult(_store.RemoveExpense(id, householdId));
 
-		public Task<bool> BulkUpdate(IEnumerable<int> ids, Guid userId, Dictionary<string, object?> updates)
+		public Task<bool> BulkUpdate(IEnumerable<int> ids, Guid householdId, Dictionary<string, object?> updates)
 		{
 			var idList = ids.ToList();
 			if (idList.Count == 0 || updates.Count == 0) return Task.FromResult(false);
 			var now = _nowProvider.UtcNow;
-			var count = _store.UpdateExpenses(idList, userId, e =>
+			var count = _store.UpdateExpenses(idList, householdId, e =>
 				_patchApplicator.ApplyTo(e, updates, now));
 			return Task.FromResult(count > 0);
 		}
 
-		public Task<bool> BulkDelete(IEnumerable<int> ids, Guid userId)
+		public Task<bool> BulkDelete(IEnumerable<int> ids, Guid householdId)
 		{
 			var idList = ids.ToList();
 			if (idList.Count == 0) return Task.FromResult(false);
-			var removed = _store.RemoveExpenses(idList, userId);
+			var removed = _store.RemoveExpenses(idList, householdId);
 			return Task.FromResult(removed > 0);
 		}
 
-		public Task<IReadOnlyList<Expense>> ListForUserInDateRange(Guid userId, DateTime fromDate, DateTime toDate, int? paymentMethodId = null)
+		public Task<IReadOnlyList<Expense>> ListForUserInDateRange(Guid householdId, DateTime fromDate, DateTime toDate, int? paymentMethodId = null)
 		{
-			var all = _store.GetExpensesFiltered(userId, null, null, null);
+			var all = _store.GetExpensesFiltered(householdId, null, null, null);
 			var list = all
 				.Where(e => e.ExpenseDate.Date >= fromDate.Date && e.ExpenseDate.Date <= toDate.Date)
 				.Where(e => !paymentMethodId.HasValue || e.PaymentMethod == paymentMethodId.Value)
@@ -137,13 +139,13 @@ namespace MoneyManager.Data.Repositories
 		}
 
 		public Task<IReadOnlyList<Expense>> SearchForUser(
-			Guid userId,
+			Guid householdId,
 			DateTime fromDate,
 			DateTime toDate,
 			string? search,
 			IReadOnlyList<int>? categoryIds)
 		{
-			var all = _store.GetExpensesFiltered(userId, null, null, null);
+			var all = _store.GetExpensesFiltered(householdId, null, null, null);
 			var categorySet = categoryIds is { Count: > 0 } ? categoryIds.ToHashSet() : null;
 			var searchTerm = search?.Trim();
 
@@ -157,9 +159,9 @@ namespace MoneyManager.Data.Repositories
 			return Task.FromResult<IReadOnlyList<Expense>>(list);
 		}
 
-		public Task<IReadOnlyList<LastImportDatesForPaymentMethod>> GetLastImportDates(Guid userId, IReadOnlyList<int> paymentMethodIds)
+		public Task<IReadOnlyList<LastImportDatesForPaymentMethod>> GetLastImportDates(Guid householdId, IReadOnlyList<int> paymentMethodIds)
 		{
-			var all = _store.GetExpensesFiltered(userId, null, null, null);
+			var all = _store.GetExpensesFiltered(householdId, null, null, null);
 			var results = new List<LastImportDatesForPaymentMethod>();
 			foreach (var pmId in paymentMethodIds)
 			{

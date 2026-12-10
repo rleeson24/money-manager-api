@@ -20,6 +20,7 @@ namespace MoneyManager.Core.Expenses
 				ModifiedDateTime = modifiedUtc,
 				IsSplit = current.IsSplit,
 				ExcludeFromCredit = current.ExcludeFromCredit,
+				UserId = current.UserId,
 				CreatedBy = current.CreatedBy
 			};
 			ApplyTo(patched, updates, modifiedUtc);

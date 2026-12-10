@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 namespace MoneyManager.Core.Application.Import.Commands
 {
 	public record ImportFromFileCommand(
+		Guid HouseholdId,
 		Guid UserId,
 		Stream FileContent,
 		string Format,
@@ -74,7 +75,7 @@ namespace MoneyManager.Core.Application.Import.Commands
 
 			var minDate = normalized.Min(t => t.Date.Date);
 			var maxDate = normalized.Max(t => t.Date.Date);
-			var existing = await _expenseRepository.ListForUserInDateRange(request.UserId, minDate, maxDate, request.PaymentMethodId);
+			var existing = await _expenseRepository.ListForUserInDateRange(request.HouseholdId, minDate, maxDate, request.PaymentMethodId);
 			var toCreate = _duplicateFilter.FilterDuplicates(existing, normalized);
 			toCreate = _transactionFilter.RemoveTransfersAndPayments(toCreate);
 			var skippedDuplicates = normalized.Count - toCreate.Count;
@@ -99,7 +100,7 @@ namespace MoneyManager.Core.Application.Import.Commands
 						IsSplit = false,
 						CreatedBy = ExpenseConstants.ImportCreatedBy
 					};
-					var expense = await _expenseRepository.Create(request.UserId, model);
+					var expense = await _expenseRepository.Create(request.HouseholdId, request.UserId, model);
 					if (expense != null)
 						created++;
 				}
@@ -128,6 +129,7 @@ namespace MoneyManager.Core.Application.Import.Commands
 	{
 		public ImportFromFileCommandValidator()
 		{
+			RuleFor(x => x.HouseholdId).NotEmpty();
 			RuleFor(x => x.UserId).NotEmpty();
 			RuleFor(x => x.PaymentMethodId).GreaterThan(0).WithMessage("Payment method is required.");
 			RuleFor(x => x.ImportSource).NotNull().WithMessage("Import source is required.");

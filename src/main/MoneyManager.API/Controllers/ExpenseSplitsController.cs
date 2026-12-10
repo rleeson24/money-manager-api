@@ -26,16 +26,17 @@ namespace MoneyManager.API.Controllers
 		[HttpGet("split")]
 		public async Task<IActionResult> GetExpenseSplits([FromQuery] int expenseId, CancellationToken cancellationToken = default)
 		{
-			var userId = UserIdHttpContext.GetRequired(HttpContext);
-			var splits = await _mediator.Send(new GetExpenseSplitsQuery(expenseId, userId), cancellationToken);
+			var householdId = HouseholdIdHttpContext.GetRequired(HttpContext);
+			var splits = await _mediator.Send(new GetExpenseSplitsQuery(expenseId, householdId), cancellationToken);
 			return Ok(splits);
 		}
 
 		[HttpPost("split")]
 		public async Task<IActionResult> CreateExpenseSplit([FromBody] CreateOrUpdateExpenseSplitModel model, CancellationToken cancellationToken = default)
 		{
+			var householdId = HouseholdIdHttpContext.GetRequired(HttpContext);
 			var userId = UserIdHttpContext.GetRequired(HttpContext);
-			var split = await _mediator.Send(new CreateExpenseSplitCommand(userId, model), cancellationToken);
+			var split = await _mediator.Send(new CreateExpenseSplitCommand(householdId, userId, model), cancellationToken);
 			if (split != null)
 				return CreatedAtAction(nameof(GetExpenseSplits), new { expenseId = model.Expense_I }, split);
 			return ApiResults.NotFound("Expense not found.");
@@ -44,8 +45,8 @@ namespace MoneyManager.API.Controllers
 		[HttpPut("split/{id}")]
 		public async Task<IActionResult> UpdateExpenseSplit(int id, [FromBody] CreateOrUpdateExpenseSplitModel model, CancellationToken cancellationToken = default)
 		{
-			var userId = UserIdHttpContext.GetRequired(HttpContext);
-			var split = await _mediator.Send(new UpdateExpenseSplitCommand(id, userId, model), cancellationToken);
+			var householdId = HouseholdIdHttpContext.GetRequired(HttpContext);
+			var split = await _mediator.Send(new UpdateExpenseSplitCommand(id, householdId, model), cancellationToken);
 			if (split != null)
 				return Ok(split);
 			return ApiResults.NotFound("Expense split not found.");
@@ -54,8 +55,8 @@ namespace MoneyManager.API.Controllers
 		[HttpDelete("split/{id}")]
 		public async Task<IActionResult> DeleteExpenseSplit(int id, CancellationToken cancellationToken = default)
 		{
-			var userId = UserIdHttpContext.GetRequired(HttpContext);
-			var success = await _mediator.Send(new DeleteExpenseSplitCommand(id, userId), cancellationToken);
+			var householdId = HouseholdIdHttpContext.GetRequired(HttpContext);
+			var success = await _mediator.Send(new DeleteExpenseSplitCommand(id, householdId), cancellationToken);
 			if (success)
 				return NoContent();
 			return ApiResults.NotFound("Expense split not found.");
@@ -67,8 +68,9 @@ namespace MoneyManager.API.Controllers
 			[FromBody] ReplaceExpenseSplitsRequest request,
 			CancellationToken cancellationToken = default)
 		{
+			var householdId = HouseholdIdHttpContext.GetRequired(HttpContext);
 			var userId = UserIdHttpContext.GetRequired(HttpContext);
-			var result = await _mediator.Send(new ReplaceExpenseSplitsCommand(expenseId, userId, request), cancellationToken);
+			var result = await _mediator.Send(new ReplaceExpenseSplitsCommand(expenseId, householdId, userId, request), cancellationToken);
 			if (result.IsSuccess)
 				return Ok(result.Splits);
 			if (result.ValidationError == "Expense not found.")

@@ -36,7 +36,7 @@ public class ImportControllerTests
 		_mediator
 			.Setup(m => m.Send(
 				It.Is<ImportFromFileCommand>(c =>
-					c.UserId == _userId &&
+					c.HouseholdId == _userId &&
 					c.Format == "csv" &&
 					c.ImportSource == ImportSource.DiscoverChecking &&
 					c.PaymentMethodId == 5),
@@ -74,7 +74,7 @@ public class ImportControllerTests
 		_mediator
 			.Setup(m => m.Send(
 				It.Is<GetLastImportDatesQuery>(q =>
-					q.UserId == _userId &&
+					q.HouseholdId == _userId &&
 					q.PaymentMethodIds.Count == 2 &&
 					q.PaymentMethodIds.Contains(1) &&
 					q.PaymentMethodIds.Contains(2)),
@@ -93,7 +93,7 @@ public class ImportControllerTests
 		var results = Array.Empty<LastImportDatesForPaymentMethod>();
 		_mediator
 			.Setup(m => m.Send(
-				It.Is<GetLastImportDatesQuery>(q => q.UserId == _userId && q.PaymentMethodIds.Count == 0),
+				It.Is<GetLastImportDatesQuery>(q => q.HouseholdId == _userId && q.PaymentMethodIds.Count == 0),
 				It.IsAny<CancellationToken>()))
 			.ReturnsAsync(results);
 

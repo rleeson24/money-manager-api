@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace MoneyManager.Core.Application.Expenses.Commands
 {
-	public record CreateExpenseCommand(Guid UserId, CreateExpenseModel Model) : IRequest<Expense?>;
+	public record CreateExpenseCommand(Guid HouseholdId, Guid UserId, CreateExpenseModel Model) : IRequest<Expense?>;
 
 	public class CreateExpenseHandler : IRequestHandler<CreateExpenseCommand, Expense?>
 	{
@@ -23,7 +23,7 @@ namespace MoneyManager.Core.Application.Expenses.Commands
 		public async Task<Expense?> Handle(CreateExpenseCommand request, CancellationToken cancellationToken)
 		{
 			request.Model.CreatedBy ??= request.UserId.ToString();
-			var expense = await _repository.Create(request.UserId, request.Model);
+			var expense = await _repository.Create(request.HouseholdId, request.UserId, request.Model);
 			if (expense != null)
 			{
 				_logger.LogInformation(
@@ -38,6 +38,7 @@ namespace MoneyManager.Core.Application.Expenses.Commands
 	{
 		public CreateExpenseCommandValidator()
 		{
+			RuleFor(x => x.HouseholdId).NotEmpty();
 			RuleFor(x => x.UserId).NotEmpty();
 			RuleFor(x => x.Model.Expense).NotEmpty().MaximumLength(500);
 			RuleFor(x => x.Model.Currency).NotEmpty().MaximumLength(10);

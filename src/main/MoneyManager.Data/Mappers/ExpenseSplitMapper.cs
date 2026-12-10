@@ -12,6 +12,7 @@ namespace MoneyManager.Data.Mappers
 				Id = reader.GetInt32(reader.GetOrdinal("Id")),
 				Expense_I = reader.GetInt32(reader.GetOrdinal("Expense_I")),
 				UserId = reader.GetGuid(reader.GetOrdinal("UserId")),
+				HouseholdId = reader.GetGuid(reader.GetOrdinal("HouseholdId")),
 				Description = reader.GetString(reader.GetOrdinal("Description")),
 				Amount = reader.GetDecimal(reader.GetOrdinal("Amount")),
 				Category = reader.GetInt32(reader.GetOrdinal("Category")),

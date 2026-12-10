@@ -7,6 +7,8 @@ namespace MoneyManager.Core.Models
 	{
 		public int Id { get; set; }
 		public int Expense_I { get; set; }
+		/// <summary>Entra object id of the person who added the split.</summary>
+		public Guid UserId { get; set; }
 		[JsonPropertyName("description")]
 		public string Description { get; set; } = string.Empty;
 		public decimal Amount { get; set; }

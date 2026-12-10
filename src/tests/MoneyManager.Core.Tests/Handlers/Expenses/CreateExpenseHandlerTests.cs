@@ -33,12 +33,12 @@ public class CreateExpenseHandlerTests : HandlerBase<CreateExpenseHandler>
 	{
 		public Success_Setup()
 		{
-			_repository.Setup(r => r.Create(_userId, _model)).ReturnsAsync(_createdExpense);
+			_repository.Setup(r => r.Create(_userId, _userId, _model)).ReturnsAsync(_createdExpense);
 		}
 
 		protected override async Task ExecuteTestMethodAsync()
 		{
-			_result = await SubjectUnderTest.Handle(new CreateExpenseCommand(_userId, _model), _ct);
+			_result = await SubjectUnderTest.Handle(new CreateExpenseCommand(_userId, _userId, _model), _ct);
 		}
 	}
 
@@ -55,7 +55,7 @@ public class CreateExpenseHandlerTests : HandlerBase<CreateExpenseHandler>
 		public void SetsCreatedByFromUserId()
 		{
 			Assert.Equal(_fixture._userId.ToString(), _fixture._model.CreatedBy);
-			_fixture._repository.Verify(r => r.Create(_fixture._userId, _fixture._model), Times.Once);
+			_fixture._repository.Verify(r => r.Create(_fixture._userId, _fixture._userId, _fixture._model), Times.Once);
 		}
 	}
 
@@ -63,12 +63,12 @@ public class CreateExpenseHandlerTests : HandlerBase<CreateExpenseHandler>
 	{
 		public RepositoryReturnsNull_Setup()
 		{
-			_repository.Setup(r => r.Create(_userId, _model)).ReturnsAsync((Expense?)null);
+			_repository.Setup(r => r.Create(_userId, _userId, _model)).ReturnsAsync((Expense?)null);
 		}
 
 		protected override async Task ExecuteTestMethodAsync()
 		{
-			_result = await SubjectUnderTest.Handle(new CreateExpenseCommand(_userId, _model), _ct);
+			_result = await SubjectUnderTest.Handle(new CreateExpenseCommand(_userId, _userId, _model), _ct);
 		}
 	}
 
@@ -87,13 +87,13 @@ public class CreateExpenseHandlerTests : HandlerBase<CreateExpenseHandler>
 		public RepositoryThrows_Setup()
 		{
 			_expectedException = new InvalidOperationException("create failed");
-			_repository.Setup(r => r.Create(_userId, _model)).ThrowsAsync(_expectedException);
+			_repository.Setup(r => r.Create(_userId, _userId, _model)).ThrowsAsync(_expectedException);
 		}
 
 		protected override async Task ExecuteTestMethodAsync()
 		{
 			_thrownException = await Record.ExceptionAsync(() =>
-				SubjectUnderTest.Handle(new CreateExpenseCommand(_userId, _model), _ct));
+				SubjectUnderTest.Handle(new CreateExpenseCommand(_userId, _userId, _model), _ct));
 		}
 	}
 

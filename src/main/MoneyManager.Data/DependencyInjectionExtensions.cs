@@ -31,6 +31,7 @@ namespace MoneyManager.Data
 				services.AddScoped<ICategoryRepository, InMemoryCategoryRepository>();
 				services.AddScoped<IPaymentMethodRepository, InMemoryPaymentMethodRepository>();
 				services.AddScoped<IExpenseSplitRepository, InMemoryExpenseSplitRepository>();
+				services.AddScoped<IHouseholdMemberRepository, InMemoryHouseholdMemberRepository>();
 				return services;
 			}
 
@@ -44,6 +45,7 @@ namespace MoneyManager.Data
 			services.AddScoped<ICategoryRepository, CategoryRepository>();
 			services.AddScoped<IPaymentMethodRepository, PaymentMethodRepository>();
 			services.AddScoped<IExpenseSplitRepository, ExpenseSplitRepository>();
+			services.AddScoped<IHouseholdMemberRepository, HouseholdMemberRepository>();
 
 			services.AddSingleton<DbExecutor>();
 

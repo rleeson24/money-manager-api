@@ -34,11 +34,12 @@ namespace MoneyManager.Data.Mappers
 				ModifiedDateTime = db.ModifiedDate,
 				IsSplit = db.IsSplit,
 				ExcludeFromCredit = db.ExcludeFromCredit,
+				UserId = db.UserId,
 				CreatedBy = db.CreatedBy
 			};
 		}
 
-		internal DbExpense ToDbExpense(CreateExpenseModel model, Guid userId)
+		internal DbExpense ToDbExpense(CreateExpenseModel model, Guid householdId, Guid userId)
 		{
 			return new DbExpense
 			{
@@ -50,6 +51,7 @@ namespace MoneyManager.Data.Mappers
 				Category = model.Category,
 				DatePaid = model.DatePaid,
 				UserId = userId,
+				HouseholdId = householdId,
 				CreatedDate = _nowProvider.UtcNow,
 				IsSplit = model.IsSplit,
 				ExcludeFromCredit = model.ExcludeFromCredit,

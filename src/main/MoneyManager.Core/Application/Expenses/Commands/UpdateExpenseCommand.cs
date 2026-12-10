@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace MoneyManager.Core.Application.Expenses.Commands
 {
-	public record UpdateExpenseCommand(int Id, Guid UserId, Expense Expense) : IRequest<UpdateExpenseResult>;
+	public record UpdateExpenseCommand(int Id, Guid HouseholdId, Expense Expense) : IRequest<UpdateExpenseResult>;
 
 	public class UpdateExpenseHandler : IRequestHandler<UpdateExpenseCommand, UpdateExpenseResult>
 	{
@@ -21,11 +21,11 @@ namespace MoneyManager.Core.Application.Expenses.Commands
 
 		public async Task<UpdateExpenseResult> Handle(UpdateExpenseCommand request, CancellationToken cancellationToken)
 		{
-			var result = await _repository.Update(request.Id, request.UserId, request.Expense);
+			var result = await _repository.Update(request.Id, request.HouseholdId, request.Expense);
 			if (result.IsSuccess)
-				_logger.LogInformation("Updated expense {ExpenseId} for user {UserId}", request.Id, request.UserId);
+				_logger.LogInformation("Updated expense {ExpenseId} for user {UserId}", request.Id, request.HouseholdId);
 			else if (result.IsConflict)
-				_logger.LogWarning("Update conflict on expense {ExpenseId} for user {UserId}", request.Id, request.UserId);
+				_logger.LogWarning("Update conflict on expense {ExpenseId} for user {UserId}", request.Id, request.HouseholdId);
 			return result;
 		}
 	}
@@ -35,7 +35,7 @@ namespace MoneyManager.Core.Application.Expenses.Commands
 		public UpdateExpenseCommandValidator()
 		{
 			RuleFor(x => x.Id).GreaterThan(0);
-			RuleFor(x => x.UserId).NotEmpty();
+			RuleFor(x => x.HouseholdId).NotEmpty();
 			RuleFor(x => x.Expense.ExpenseDescription).NotEmpty().MaximumLength(500);
 			RuleFor(x => x.Expense.Currency).NotEmpty().MaximumLength(10);
 		}

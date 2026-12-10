@@ -38,10 +38,10 @@ namespace MoneyManager.API.Controllers
 			[FromQuery] bool includeChildCategories = false,
 			CancellationToken cancellationToken = default)
 		{
-			var userId = UserIdHttpContext.GetRequired(HttpContext);
+			var householdId = HouseholdIdHttpContext.GetRequired(HttpContext);
 			var expenses = await _mediator.Send(
 				new GetExpensesQuery(
-					userId,
+					householdId,
 					month,
 					paymentMethod,
 					datePaidNull,
@@ -59,8 +59,8 @@ namespace MoneyManager.API.Controllers
 		[HttpGet("{id}")]
 		public async Task<IActionResult> GetExpense(int id, CancellationToken cancellationToken = default)
 		{
-			var userId = UserIdHttpContext.GetRequired(HttpContext);
-			var expense = await _mediator.Send(new GetExpenseQuery(id, userId), cancellationToken);
+			var householdId = HouseholdIdHttpContext.GetRequired(HttpContext);
+			var expense = await _mediator.Send(new GetExpenseQuery(id, householdId), cancellationToken);
 			if (expense != null)
 				return Ok(expense);
 			return ApiResults.NotFound("Expense not found.");
@@ -69,8 +69,9 @@ namespace MoneyManager.API.Controllers
 		[HttpPost]
 		public async Task<IActionResult> CreateExpense([FromBody] CreateExpenseModel model, CancellationToken cancellationToken = default)
 		{
+			var householdId = HouseholdIdHttpContext.GetRequired(HttpContext);
 			var userId = UserIdHttpContext.GetRequired(HttpContext);
-			var expense = await _mediator.Send(new CreateExpenseCommand(userId, model), cancellationToken);
+			var expense = await _mediator.Send(new CreateExpenseCommand(householdId, userId, model), cancellationToken);
 			if (expense != null)
 				return CreatedAtAction(nameof(GetExpense), new { id = expense.Expense_I }, expense);
 			return ApiResults.UnexpectedFailure();
@@ -79,8 +80,8 @@ namespace MoneyManager.API.Controllers
 		[HttpPut("{id}")]
 		public async Task<IActionResult> UpdateExpense(int id, [FromBody] Expense model, CancellationToken cancellationToken = default)
 		{
-			var userId = UserIdHttpContext.GetRequired(HttpContext);
-			var result = await _mediator.Send(new UpdateExpenseCommand(id, userId, model), cancellationToken);
+			var householdId = HouseholdIdHttpContext.GetRequired(HttpContext);
+			var result = await _mediator.Send(new UpdateExpenseCommand(id, householdId, model), cancellationToken);
 			if (result.IsSuccess)
 				return Ok(result.Updated);
 			if (result.IsConflict)
@@ -91,10 +92,10 @@ namespace MoneyManager.API.Controllers
 		[HttpPatch("{id}")]
 		public async Task<IActionResult> PatchExpense(int id, [FromBody] JsonElement jsonElement, CancellationToken cancellationToken = default)
 		{
-			var userId = UserIdHttpContext.GetRequired(HttpContext);
+			var householdId = HouseholdIdHttpContext.GetRequired(HttpContext);
 
 			var result = await _mediator.Send(
-				new PatchExpenseCommand(id, userId, jsonElement),
+				new PatchExpenseCommand(id, householdId, jsonElement),
 				cancellationToken);
 			if (result.IsSuccess)
 				return Ok(result.Updated);
@@ -106,8 +107,8 @@ namespace MoneyManager.API.Controllers
 		[HttpDelete("{id}")]
 		public async Task<IActionResult> DeleteExpense(int id, CancellationToken cancellationToken = default)
 		{
-			var userId = UserIdHttpContext.GetRequired(HttpContext);
-			var success = await _mediator.Send(new DeleteExpenseCommand(id, userId), cancellationToken);
+			var householdId = HouseholdIdHttpContext.GetRequired(HttpContext);
+			var success = await _mediator.Send(new DeleteExpenseCommand(id, householdId), cancellationToken);
 			if (success)
 				return Ok();
 			return ApiResults.NotFound("Expense not found.");
@@ -116,9 +117,9 @@ namespace MoneyManager.API.Controllers
 		[HttpPatch("bulk")]
 		public async Task<IActionResult> BulkUpdateExpenses([FromBody] BulkUpdateRequest request, CancellationToken cancellationToken = default)
 		{
-			var userId = UserIdHttpContext.GetRequired(HttpContext);
+			var householdId = HouseholdIdHttpContext.GetRequired(HttpContext);
 			var success = await _mediator.Send(
-				new BulkUpdateExpensesCommand(userId, request),
+				new BulkUpdateExpensesCommand(householdId, request),
 				cancellationToken);
 			if (success)
 				return Ok();
@@ -128,8 +129,8 @@ namespace MoneyManager.API.Controllers
 		[HttpDelete("bulk")]
 		public async Task<IActionResult> BulkDeleteExpenses([FromBody] BulkDeleteRequest request, CancellationToken cancellationToken = default)
 		{
-			var userId = UserIdHttpContext.GetRequired(HttpContext);
-			var success = await _mediator.Send(new BulkDeleteExpensesCommand(request.Ids, userId), cancellationToken);
+			var householdId = HouseholdIdHttpContext.GetRequired(HttpContext);
+			var success = await _mediator.Send(new BulkDeleteExpensesCommand(request.Ids, householdId), cancellationToken);
 			if (success)
 				return Ok();
 			return ApiResults.UnexpectedFailure();

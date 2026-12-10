@@ -86,7 +86,29 @@ When running via `MoneyManager.AppHost`:
 
 ## 6. User identity and data
 
-Each signed-in user is scoped by their Azure AD **object ID** (`oid` claim), stored as `UserId` on expense rows. Data from the Aspire seed user (`11111111-1111-1111-1111-111111111111`) is only used for unauthenticated Aspire dev requests without a token.
+Each signed-in person is stored as `UserId` on the rows they add. That value is their Entra object ID (`oid`). Expenses and splits are shared through `HouseholdId`. A person with no `HouseholdMembers` row uses their own object ID as the household, so their data stays private.
+
+Run `Database/CreateTables.sql` before the statements below. That script adds `HouseholdId` and sets it from the existing `UserId`, so current rows stay in place. Then link people once. This is not part of startup.
+
+```sql
+DECLARE @HouseholdId uniqueidentifier = '<your object id, already on Expenses.UserId>';
+
+INSERT INTO Households (HouseholdId, Name)
+VALUES (@HouseholdId, N'Lees');
+
+INSERT INTO HouseholdMembers (ObjectId, HouseholdId, Email)
+VALUES
+  (@HouseholdId, @HouseholdId, NULL),
+  ('<wife object id>', @HouseholdId, NULL);
+```
+
+Confirm the id on your data with `SELECT DISTINCT UserId FROM Expenses` if needed. Entra: **Users → profile → Object ID**.
+
+Your own member row is optional, because an unlisted object id already resolves to itself. Inserting it makes the membership list complete. A later household is the same two inserts with a different `HouseholdId`.
+
+Prefer object IDs. `Email` is a fallback for member accounts whose token `email`, `preferred_username`, or `upn` is the real address. Store it in lower case. Guest accounts often get an `#EXT#` username, so link those by object ID.
+
+Data from the Aspire seed user (`11111111-1111-1111-1111-111111111111`) is only used for unauthenticated Aspire dev requests without a token. Those requests use that id for both `UserId` and `HouseholdId`.
 
 ## 7. Troubleshooting authentication
 

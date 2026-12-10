@@ -17,7 +17,9 @@ namespace MoneyManager.Core.Models
 		public DateTime ModifiedDateTime { get; set; }
 		public bool IsSplit { get; set; }
 		public bool ExcludeFromCredit { get; set; }
-		/// <summary>User ID of the creator. Always set to the current user on create.</summary>
+		/// <summary>Entra object id of the person who added the row.</summary>
+		public Guid UserId { get; set; }
+		/// <summary>How the row was created. Imports use <c>Import</c>.</summary>
 		public string CreatedBy { get; set; } = string.Empty;
 	}
 }

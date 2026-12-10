@@ -10,7 +10,7 @@ namespace MoneyManager.Core.Application.Expenses.Commands
 {
 	public record PatchExpenseCommand(
 		int Id,
-		Guid UserId,
+		Guid HouseholdId,
 		JsonElement PatchBody) : IRequest<UpdateExpenseResult>;
 
 	public class PatchExpenseHandler : IRequestHandler<PatchExpenseCommand, UpdateExpenseResult>
@@ -33,16 +33,16 @@ namespace MoneyManager.Core.Application.Expenses.Commands
 		{
 			var parsed = _patchParser.Parse(request.PatchBody);
 			var result = await _repository.Patch(
-				request.Id, request.UserId, parsed.Updates, parsed.ExpectedModifiedDateTime);
+				request.Id, request.HouseholdId, parsed.Updates, parsed.ExpectedModifiedDateTime);
 			if (result.IsSuccess)
 			{
 				_logger.LogInformation(
 					"Patched expense {ExpenseId} for user {UserId} ({FieldCount} fields)",
-					request.Id, request.UserId, parsed.Updates.Count);
+					request.Id, request.HouseholdId, parsed.Updates.Count);
 			}
 			else if (result.IsConflict)
 			{
-				_logger.LogWarning("Patch conflict on expense {ExpenseId} for user {UserId}", request.Id, request.UserId);
+				_logger.LogWarning("Patch conflict on expense {ExpenseId} for user {UserId}", request.Id, request.HouseholdId);
 			}
 			return result;
 		}
@@ -53,7 +53,7 @@ namespace MoneyManager.Core.Application.Expenses.Commands
 		public PatchExpenseCommandValidator(IExpensePatchParser patchParser)
 		{
 			RuleFor(x => x.Id).GreaterThan(0);
-			RuleFor(x => x.UserId).NotEmpty();
+			RuleFor(x => x.HouseholdId).NotEmpty();
 			RuleFor(x => x.PatchBody).Custom((patchBody, context) =>
 			{
 				var parsed = patchParser.Parse(patchBody);

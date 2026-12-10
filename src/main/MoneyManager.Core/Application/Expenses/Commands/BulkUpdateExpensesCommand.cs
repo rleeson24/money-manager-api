@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace MoneyManager.Core.Application.Expenses.Commands
 {
-	public record BulkUpdateExpensesCommand(Guid UserId, BulkUpdateRequest Request) : IRequest<bool>;
+	public record BulkUpdateExpensesCommand(Guid HouseholdId, BulkUpdateRequest Request) : IRequest<bool>;
 
 	public class BulkUpdateExpensesHandler : IRequestHandler<BulkUpdateExpensesCommand, bool>
 	{
@@ -29,12 +29,12 @@ namespace MoneyManager.Core.Application.Expenses.Commands
 		{
 			var updates = _bulkUpdateMapper.ToUpdates(request.Request);
 			var idList = request.Request.Ids;
-			var success = await _repository.BulkUpdate(idList, request.UserId, updates);
+			var success = await _repository.BulkUpdate(idList, request.HouseholdId, updates);
 			if (success)
 			{
 				_logger.LogInformation(
 					"Bulk updated {Count} expenses for user {UserId} ({FieldCount} fields)",
-					idList.Count, request.UserId, updates.Count);
+					idList.Count, request.HouseholdId, updates.Count);
 			}
 			return success;
 		}
@@ -44,7 +44,7 @@ namespace MoneyManager.Core.Application.Expenses.Commands
 	{
 		public BulkUpdateExpensesCommandValidator(IExpenseBulkUpdateMapper bulkUpdateMapper)
 		{
-			RuleFor(x => x.UserId).NotEmpty();
+			RuleFor(x => x.HouseholdId).NotEmpty();
 			RuleFor(x => x.Request.Ids).NotEmpty();
 			RuleFor(x => x.Request).Custom((bulkRequest, context) =>
 			{

@@ -43,12 +43,12 @@ public class CreateExpenseSplitHandlerTests : HandlerBase<CreateExpenseSplitHand
 		public Success_Setup()
 		{
 			_expenseRepository.Setup(r => r.Get(_model.Expense_I, _userId)).ReturnsAsync(_expense);
-			_splitRepository.Setup(r => r.Create(_userId, _model)).ReturnsAsync(_split);
+			_splitRepository.Setup(r => r.Create(_userId, _userId, _model)).ReturnsAsync(_split);
 		}
 
 		protected override async Task ExecuteTestMethodAsync()
 		{
-			_result = await SubjectUnderTest.Handle(new CreateExpenseSplitCommand(_userId, _model), _ct);
+			_result = await SubjectUnderTest.Handle(new CreateExpenseSplitCommand(_userId, _userId, _model), _ct);
 		}
 	}
 
@@ -65,7 +65,7 @@ public class CreateExpenseSplitHandlerTests : HandlerBase<CreateExpenseSplitHand
 		public void CreatesSplitAfterExpenseLookup()
 		{
 			_fixture._expenseRepository.Verify(r => r.Get(_fixture._model.Expense_I, _fixture._userId), Times.Once);
-			_fixture._splitRepository.Verify(r => r.Create(_fixture._userId, _fixture._model), Times.Once);
+			_fixture._splitRepository.Verify(r => r.Create(_fixture._userId, _fixture._userId, _fixture._model), Times.Once);
 		}
 	}
 
@@ -78,7 +78,7 @@ public class CreateExpenseSplitHandlerTests : HandlerBase<CreateExpenseSplitHand
 
 		protected override async Task ExecuteTestMethodAsync()
 		{
-			_result = await SubjectUnderTest.Handle(new CreateExpenseSplitCommand(_userId, _model), _ct);
+			_result = await SubjectUnderTest.Handle(new CreateExpenseSplitCommand(_userId, _userId, _model), _ct);
 		}
 	}
 
@@ -95,7 +95,7 @@ public class CreateExpenseSplitHandlerTests : HandlerBase<CreateExpenseSplitHand
 		public void DoesNotCallCreate()
 		{
 			_fixture._splitRepository.Verify(
-				r => r.Create(It.IsAny<Guid>(), It.IsAny<CreateOrUpdateExpenseSplitModel>()),
+				r => r.Create(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CreateOrUpdateExpenseSplitModel>()),
 				Times.Never);
 		}
 	}
@@ -106,13 +106,13 @@ public class CreateExpenseSplitHandlerTests : HandlerBase<CreateExpenseSplitHand
 		{
 			_expectedException = new InvalidOperationException("create split failed");
 			_expenseRepository.Setup(r => r.Get(_model.Expense_I, _userId)).ReturnsAsync(_expense);
-			_splitRepository.Setup(r => r.Create(_userId, _model)).ThrowsAsync(_expectedException);
+			_splitRepository.Setup(r => r.Create(_userId, _userId, _model)).ThrowsAsync(_expectedException);
 		}
 
 		protected override async Task ExecuteTestMethodAsync()
 		{
 			_thrownException = await Record.ExceptionAsync(() =>
-				SubjectUnderTest.Handle(new CreateExpenseSplitCommand(_userId, _model), _ct));
+				SubjectUnderTest.Handle(new CreateExpenseSplitCommand(_userId, _userId, _model), _ct));
 		}
 	}
 

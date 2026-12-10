@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 
 namespace MoneyManager.Core.Application.Expenses.Commands
 {
-	public record BulkDeleteExpensesCommand(IEnumerable<int> Ids, Guid UserId) : IRequest<bool>;
+	public record BulkDeleteExpensesCommand(IEnumerable<int> Ids, Guid HouseholdId) : IRequest<bool>;
 
 	public class BulkDeleteExpensesHandler : IRequestHandler<BulkDeleteExpensesCommand, bool>
 	{
@@ -21,9 +21,9 @@ namespace MoneyManager.Core.Application.Expenses.Commands
 		public async Task<bool> Handle(BulkDeleteExpensesCommand request, CancellationToken cancellationToken)
 		{
 			var idList = request.Ids.ToList();
-			var success = await _repository.BulkDelete(idList, request.UserId);
+			var success = await _repository.BulkDelete(idList, request.HouseholdId);
 			if (success)
-				_logger.LogInformation("Bulk deleted {Count} expenses for user {UserId}", idList.Count, request.UserId);
+				_logger.LogInformation("Bulk deleted {Count} expenses for user {UserId}", idList.Count, request.HouseholdId);
 			return success;
 		}
 	}
@@ -32,7 +32,7 @@ namespace MoneyManager.Core.Application.Expenses.Commands
 	{
 		public BulkDeleteExpensesCommandValidator()
 		{
-			RuleFor(x => x.UserId).NotEmpty();
+			RuleFor(x => x.HouseholdId).NotEmpty();
 			RuleFor(x => x.Ids).NotEmpty();
 		}
 	}

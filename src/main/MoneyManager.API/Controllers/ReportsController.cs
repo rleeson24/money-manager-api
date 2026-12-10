@@ -25,9 +25,9 @@ namespace MoneyManager.API.Controllers
 		[HttpGet("budget")]
 		public async Task<IActionResult> GetBudgetReport([FromQuery] string? month, CancellationToken cancellationToken = default)
 		{
-			var userId = UserIdHttpContext.GetRequired(HttpContext);
+			var householdId = HouseholdIdHttpContext.GetRequired(HttpContext);
 			var report = await _mediator.Send(
-				new GetBudgetReportQuery(userId, month ?? string.Empty, CurrencyConstants.Default),
+				new GetBudgetReportQuery(householdId, month ?? string.Empty, CurrencyConstants.Default),
 				cancellationToken);
 			return Ok(report);
 		}
@@ -39,10 +39,10 @@ namespace MoneyManager.API.Controllers
 			[FromQuery] bool includeChildren = false,
 			CancellationToken cancellationToken = default)
 		{
-			var userId = UserIdHttpContext.GetRequired(HttpContext);
+			var householdId = HouseholdIdHttpContext.GetRequired(HttpContext);
 			var lines = await _mediator.Send(
 				new GetBudgetReportExpensesQuery(
-					userId,
+					householdId,
 					month ?? string.Empty,
 					CurrencyConstants.Default,
 					categoryId,
@@ -54,9 +54,9 @@ namespace MoneyManager.API.Controllers
 		[HttpGet("cop")]
 		public async Task<IActionResult> GetCopBudgetReport([FromQuery] string? month, CancellationToken cancellationToken = default)
 		{
-			var userId = UserIdHttpContext.GetRequired(HttpContext);
+			var householdId = HouseholdIdHttpContext.GetRequired(HttpContext);
 			var report = await _mediator.Send(
-				new GetBudgetReportQuery(userId, month ?? string.Empty, CurrencyConstants.Cop),
+				new GetBudgetReportQuery(householdId, month ?? string.Empty, CurrencyConstants.Cop),
 				cancellationToken);
 			return Ok(report);
 		}
@@ -68,10 +68,10 @@ namespace MoneyManager.API.Controllers
 			[FromQuery] bool includeChildren = false,
 			CancellationToken cancellationToken = default)
 		{
-			var userId = UserIdHttpContext.GetRequired(HttpContext);
+			var householdId = HouseholdIdHttpContext.GetRequired(HttpContext);
 			var lines = await _mediator.Send(
 				new GetBudgetReportExpensesQuery(
-					userId,
+					householdId,
 					month ?? string.Empty,
 					CurrencyConstants.Cop,
 					categoryId,

@@ -28,7 +28,7 @@ public class ExpensesControllerTests
 		_mediator
 			.Setup(m => m.Send(
 				It.Is<GetExpensesQuery>(q =>
-					q.UserId == _userId &&
+					q.HouseholdId == _userId &&
 					q.Month == "2024-01" &&
 					q.PaymentMethod == 2 &&
 					q.DatePaidNull == true &&
@@ -47,7 +47,7 @@ public class ExpensesControllerTests
 	{
 		var expense = new Expense { Expense_I = 4, ExpenseDescription = "Groceries" };
 		_mediator
-			.Setup(m => m.Send(It.Is<GetExpenseQuery>(q => q.Id == 4 && q.UserId == _userId), It.IsAny<CancellationToken>()))
+			.Setup(m => m.Send(It.Is<GetExpenseQuery>(q => q.Id == 4 && q.HouseholdId == _userId), It.IsAny<CancellationToken>()))
 			.ReturnsAsync(expense);
 
 		var result = await _controller.GetExpense(4);
@@ -74,7 +74,7 @@ public class ExpensesControllerTests
 		var model = new CreateExpenseModel { Expense = "Lunch", Amount = 12.50m };
 		var expense = new Expense { Expense_I = 8, ExpenseDescription = "Lunch", Amount = 12.50m };
 		_mediator
-			.Setup(m => m.Send(It.Is<CreateExpenseCommand>(c => c.UserId == _userId), It.IsAny<CancellationToken>()))
+			.Setup(m => m.Send(It.Is<CreateExpenseCommand>(c => c.HouseholdId == _userId), It.IsAny<CancellationToken>()))
 			.ReturnsAsync(expense);
 
 		var result = await _controller.CreateExpense(model);
@@ -103,7 +103,7 @@ public class ExpensesControllerTests
 	{
 		var expense = new Expense { Expense_I = 2, ExpenseDescription = "Updated" };
 		_mediator
-			.Setup(m => m.Send(It.Is<UpdateExpenseCommand>(c => c.Id == 2 && c.UserId == _userId), It.IsAny<CancellationToken>()))
+			.Setup(m => m.Send(It.Is<UpdateExpenseCommand>(c => c.Id == 2 && c.HouseholdId == _userId), It.IsAny<CancellationToken>()))
 			.ReturnsAsync(UpdateExpenseResult.Success(expense));
 
 		var result = await _controller.UpdateExpense(2, expense);
@@ -142,7 +142,7 @@ public class ExpensesControllerTests
 	{
 		var updated = new Expense { Expense_I = 6, Amount = 25m };
 		_mediator
-			.Setup(m => m.Send(It.Is<PatchExpenseCommand>(c => c.Id == 6 && c.UserId == _userId), It.IsAny<CancellationToken>()))
+			.Setup(m => m.Send(It.Is<PatchExpenseCommand>(c => c.Id == 6 && c.HouseholdId == _userId), It.IsAny<CancellationToken>()))
 			.ReturnsAsync(UpdateExpenseResult.Success(updated));
 
 		using var json = JsonDocument.Parse("""{"amount": 25}""");
@@ -183,7 +183,7 @@ public class ExpensesControllerTests
 	public async Task DeleteExpense_WhenSuccessful_ReturnsOk()
 	{
 		_mediator
-			.Setup(m => m.Send(It.Is<DeleteExpenseCommand>(c => c.Id == 9 && c.UserId == _userId), It.IsAny<CancellationToken>()))
+			.Setup(m => m.Send(It.Is<DeleteExpenseCommand>(c => c.Id == 9 && c.HouseholdId == _userId), It.IsAny<CancellationToken>()))
 			.ReturnsAsync(true);
 
 		var result = await _controller.DeleteExpense(9);
@@ -216,7 +216,7 @@ public class ExpensesControllerTests
 		_mediator
 			.Setup(m => m.Send(
 				It.Is<BulkUpdateExpensesCommand>(c =>
-					c.UserId == _userId &&
+					c.HouseholdId == _userId &&
 					c.Request.Ids.SequenceEqual(request.Ids) &&
 					c.Request.ExpenseDate == request.ExpenseDate &&
 					c.Request.Category == request.Category &&
@@ -248,7 +248,7 @@ public class ExpensesControllerTests
 		var request = new BulkDeleteRequest { Ids = [3, 4] };
 		_mediator
 			.Setup(m => m.Send(
-				It.Is<BulkDeleteExpensesCommand>(c => c.UserId == _userId && c.Ids.SequenceEqual(request.Ids)),
+				It.Is<BulkDeleteExpensesCommand>(c => c.HouseholdId == _userId && c.Ids.SequenceEqual(request.Ids)),
 				It.IsAny<CancellationToken>()))
 			.ReturnsAsync(true);
 

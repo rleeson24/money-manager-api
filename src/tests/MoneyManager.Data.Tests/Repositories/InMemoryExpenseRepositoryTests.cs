@@ -76,7 +76,7 @@ public class InMemoryExpenseRepositoryTests
 		[Fact]
 		public async Task AssignsIdAndPersistsExpense()
 		{
-			var result = await _repository.Create(_userId, _model);
+			var result = await _repository.Create(_userId, _userId, _model);
 
 			Assert.NotNull(result);
 			Assert.True(result!.Expense_I > 0);
@@ -260,7 +260,7 @@ public class InMemoryExpenseRepositoryTests
 		[Fact]
 		public async Task RemovesExpense_WhenOwnedByUser()
 		{
-			var created = await _repository.Create(_userId, new CreateExpenseModel
+			var created = await _repository.Create(_userId, _userId, new CreateExpenseModel
 			{
 				ExpenseDate = new DateTime(2026, 6, 2),
 				Expense = "To delete",
@@ -387,7 +387,7 @@ public class InMemoryExpenseRepositoryTests
 		[Fact]
 		public async Task IncludesExpenseLaterOnTheEndDate()
 		{
-			var created = await _repository.Create(_userId, new CreateExpenseModel
+			var created = await _repository.Create(_userId, _userId, new CreateExpenseModel
 			{
 				ExpenseDate = new DateTime(2026, 10, 14, 4, 0, 0),
 				Expense = "Carolina Pottery - foam",
@@ -407,7 +407,7 @@ public class InMemoryExpenseRepositoryTests
 		[Fact]
 		public async Task ExcludesExpenseOnTheFollowingCalendarDay()
 		{
-			var created = await _repository.Create(_userId, new CreateExpenseModel
+			var created = await _repository.Create(_userId, _userId, new CreateExpenseModel
 			{
 				ExpenseDate = new DateTime(2026, 10, 15, 0, 0, 0),
 				Expense = "Next day",
@@ -449,7 +449,7 @@ public class InMemoryExpenseRepositoryTests
 		[Fact]
 		public async Task Create_AssignsExpenseToRequestingUser()
 		{
-			var created = await _repository.Create(_fixture.OtherUserId, new CreateExpenseModel
+			var created = await _repository.Create(_fixture.OtherUserId, _fixture.OtherUserId, new CreateExpenseModel
 			{
 				ExpenseDate = new DateTime(2026, 6, 3),
 				Expense = "Other user expense",

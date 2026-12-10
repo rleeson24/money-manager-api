@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 
 namespace MoneyManager.Core.Application.ExpenseSplits.Commands
 {
-	public record DeleteExpenseSplitCommand(int Id, Guid UserId) : IRequest<bool>;
+	public record DeleteExpenseSplitCommand(int Id, Guid HouseholdId) : IRequest<bool>;
 
 	public class DeleteExpenseSplitHandler : IRequestHandler<DeleteExpenseSplitCommand, bool>
 	{
@@ -20,9 +20,9 @@ namespace MoneyManager.Core.Application.ExpenseSplits.Commands
 
 		public async Task<bool> Handle(DeleteExpenseSplitCommand request, CancellationToken cancellationToken)
 		{
-			var deleted = await _repository.Delete(request.Id, request.UserId);
+			var deleted = await _repository.Delete(request.Id, request.HouseholdId);
 			if (deleted)
-				_logger.LogInformation("Deleted expense split {SplitId} for user {UserId}", request.Id, request.UserId);
+				_logger.LogInformation("Deleted expense split {SplitId} for user {UserId}", request.Id, request.HouseholdId);
 			return deleted;
 		}
 	}
@@ -32,7 +32,7 @@ namespace MoneyManager.Core.Application.ExpenseSplits.Commands
 		public DeleteExpenseSplitCommandValidator()
 		{
 			RuleFor(x => x.Id).GreaterThan(0);
-			RuleFor(x => x.UserId).NotEmpty();
+			RuleFor(x => x.HouseholdId).NotEmpty();
 		}
 	}
 }

@@ -86,6 +86,7 @@ BEGIN
         [Category] INT NULL,
         [DatePaid] DATETIME2 NULL,
         [UserId] UNIQUEIDENTIFIER NOT NULL,
+        [HouseholdId] UNIQUEIDENTIFIER NOT NULL,
         [IsSplit] BIT NOT NULL DEFAULT 0,
         [ExcludeFromCredit] BIT NOT NULL DEFAULT 0,
         [CreatedDate] DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
@@ -96,6 +97,7 @@ BEGIN
     );
 
     CREATE INDEX [IX_Expenses_UserId] ON [dbo].[Expenses]([UserId]);
+    CREATE INDEX [IX_Expenses_HouseholdId] ON [dbo].[Expenses]([HouseholdId]);
     CREATE INDEX [IX_Expenses_ExpenseDate] ON [dbo].[Expenses]([ExpenseDate]);
     CREATE INDEX [IX_Expenses_Category] ON [dbo].[Expenses]([Category]);
 END
@@ -154,6 +156,7 @@ BEGIN
         [Id] INT IDENTITY(1,1) PRIMARY KEY,
         [Expense_I] INT NOT NULL,
         [UserId] UNIQUEIDENTIFIER NOT NULL,
+        [HouseholdId] UNIQUEIDENTIFIER NOT NULL,
         [Description] NVARCHAR(500) NOT NULL,
         [Amount] DECIMAL(18,2) NOT NULL,
         [Category] INT NOT NULL,
@@ -162,5 +165,96 @@ BEGIN
         CONSTRAINT [FK_Expenses_split_Categories] FOREIGN KEY ([Category]) REFERENCES [dbo].[Categories]([Category_I])
     );
     CREATE INDEX [IX_Expenses_split_Expense_I] ON [dbo].[Expenses_split]([Expense_I]);
+    CREATE INDEX [IX_Expenses_split_HouseholdId] ON [dbo].[Expenses_split]([HouseholdId]);
+END
+GO
+
+-- Expenses.HouseholdId: scope shared by household members. UserId remains who added the row.
+IF EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[Expenses]') AND type in (N'U'))
+   AND COL_LENGTH('dbo.Expenses', 'HouseholdId') IS NULL
+BEGIN
+    ALTER TABLE [dbo].[Expenses] ADD [HouseholdId] UNIQUEIDENTIFIER NULL;
+END
+GO
+
+IF EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[Expenses]') AND type in (N'U'))
+   AND COL_LENGTH('dbo.Expenses', 'HouseholdId') IS NOT NULL
+   AND EXISTS (
+       SELECT 1 FROM sys.columns
+       WHERE object_id = OBJECT_ID(N'dbo.Expenses') AND name = N'HouseholdId' AND is_nullable = 1)
+BEGIN
+    UPDATE [dbo].[Expenses] SET [HouseholdId] = [UserId] WHERE [HouseholdId] IS NULL;
+    ALTER TABLE [dbo].[Expenses] ALTER COLUMN [HouseholdId] UNIQUEIDENTIFIER NOT NULL;
+END
+GO
+
+IF EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[Expenses]') AND type in (N'U'))
+   AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Expenses_HouseholdId' AND object_id = OBJECT_ID(N'[dbo].[Expenses]'))
+BEGIN
+    CREATE INDEX [IX_Expenses_HouseholdId] ON [dbo].[Expenses]([HouseholdId]);
+END
+GO
+
+-- Expenses_split.HouseholdId
+IF EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[Expenses_split]') AND type in (N'U'))
+   AND COL_LENGTH('dbo.Expenses_split', 'HouseholdId') IS NULL
+BEGIN
+    ALTER TABLE [dbo].[Expenses_split] ADD [HouseholdId] UNIQUEIDENTIFIER NULL;
+END
+GO
+
+IF EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[Expenses_split]') AND type in (N'U'))
+   AND COL_LENGTH('dbo.Expenses_split', 'HouseholdId') IS NOT NULL
+   AND EXISTS (
+       SELECT 1 FROM sys.columns
+       WHERE object_id = OBJECT_ID(N'dbo.Expenses_split') AND name = N'HouseholdId' AND is_nullable = 1)
+BEGIN
+    UPDATE [dbo].[Expenses_split] SET [HouseholdId] = [UserId] WHERE [HouseholdId] IS NULL;
+    ALTER TABLE [dbo].[Expenses_split] ALTER COLUMN [HouseholdId] UNIQUEIDENTIFIER NOT NULL;
+END
+GO
+
+IF EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[Expenses_split]') AND type in (N'U'))
+   AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Expenses_split_HouseholdId' AND object_id = OBJECT_ID(N'[dbo].[Expenses_split]'))
+BEGIN
+    CREATE INDEX [IX_Expenses_split_HouseholdId] ON [dbo].[Expenses_split]([HouseholdId]);
+END
+GO
+
+-- Households
+IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[Households]') AND type in (N'U'))
+BEGIN
+    CREATE TABLE [dbo].[Households] (
+        [HouseholdId] UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
+        [Name] NVARCHAR(100) NOT NULL
+    );
+END
+GO
+
+-- HouseholdMembers: one household per person. Email is an optional sign-in fallback.
+IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[HouseholdMembers]') AND type in (N'U'))
+BEGIN
+    CREATE TABLE [dbo].[HouseholdMembers] (
+        [ObjectId] UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
+        [HouseholdId] UNIQUEIDENTIFIER NOT NULL,
+        [Email] NVARCHAR(256) NULL,
+        CONSTRAINT [FK_HouseholdMembers_Households] FOREIGN KEY ([HouseholdId]) REFERENCES [dbo].[Households]([HouseholdId])
+    );
+    CREATE UNIQUE INDEX [UX_HouseholdMembers_Email] ON [dbo].[HouseholdMembers]([Email]) WHERE [Email] IS NOT NULL;
+END
+GO
+
+IF EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[HouseholdMembers]') AND type in (N'U'))
+   AND NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_HouseholdMembers_Households')
+BEGIN
+    ALTER TABLE [dbo].[HouseholdMembers] ADD CONSTRAINT [FK_HouseholdMembers_Households]
+        FOREIGN KEY ([HouseholdId]) REFERENCES [dbo].[Households]([HouseholdId]);
+END
+GO
+
+IF EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[HouseholdMembers]') AND type in (N'U'))
+   AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_HouseholdMembers_Email' AND object_id = OBJECT_ID(N'[dbo].[HouseholdMembers]'))
+BEGIN
+    CREATE UNIQUE INDEX [UX_HouseholdMembers_Email] ON [dbo].[HouseholdMembers]([Email]) WHERE [Email] IS NOT NULL;
 END
 GO

@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace MoneyManager.Core.Application.ExpenseSplits.Commands
 {
-	public record UpdateExpenseSplitCommand(int Id, Guid UserId, CreateOrUpdateExpenseSplitModel Model) : IRequest<ExpenseSplit?>;
+	public record UpdateExpenseSplitCommand(int Id, Guid HouseholdId, CreateOrUpdateExpenseSplitModel Model) : IRequest<ExpenseSplit?>;
 
 	public class UpdateExpenseSplitHandler : IRequestHandler<UpdateExpenseSplitCommand, ExpenseSplit?>
 	{
@@ -27,16 +27,16 @@ namespace MoneyManager.Core.Application.ExpenseSplits.Commands
 
 		public async Task<ExpenseSplit?> Handle(UpdateExpenseSplitCommand request, CancellationToken cancellationToken)
 		{
-			var expense = await _expenseRepository.Get(request.Model.Expense_I, request.UserId);
+			var expense = await _expenseRepository.Get(request.Model.Expense_I, request.HouseholdId);
 			if (expense == null)
 			{
-				_logger.LogWarning("Update split failed: expense {ExpenseId} not found for user {UserId}", request.Model.Expense_I, request.UserId);
+				_logger.LogWarning("Update split failed: expense {ExpenseId} not found for user {UserId}", request.Model.Expense_I, request.HouseholdId);
 				return null;
 			}
 
-			var split = await _splitRepository.Update(request.Id, request.UserId, request.Model);
+			var split = await _splitRepository.Update(request.Id, request.HouseholdId, request.Model);
 			if (split != null)
-				_logger.LogInformation("Updated expense split {SplitId} for user {UserId}", request.Id, request.UserId);
+				_logger.LogInformation("Updated expense split {SplitId} for user {UserId}", request.Id, request.HouseholdId);
 			return split;
 		}
 	}
@@ -46,7 +46,7 @@ namespace MoneyManager.Core.Application.ExpenseSplits.Commands
 		public UpdateExpenseSplitCommandValidator()
 		{
 			RuleFor(x => x.Id).GreaterThan(0);
-			RuleFor(x => x.UserId).NotEmpty();
+			RuleFor(x => x.HouseholdId).NotEmpty();
 			RuleFor(x => x.Model.Expense_I).GreaterThan(0);
 		}
 	}

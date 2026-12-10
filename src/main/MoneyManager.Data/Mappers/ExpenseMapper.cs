@@ -24,6 +24,7 @@ namespace MoneyManager.Data.Mappers
 				Category = reader.IsDBNull(categoryOrdinal) ? null : reader.GetInt32(categoryOrdinal),
 				DatePaid = reader.IsDBNull(reader.GetOrdinal("DatePaid")) ? null : reader.GetDateTime(reader.GetOrdinal("DatePaid")),
 				UserId = reader.GetGuid(reader.GetOrdinal("UserId")),
+				HouseholdId = reader.GetGuid(reader.GetOrdinal("HouseholdId")),
 				CreatedDate = reader.GetDateTime(reader.GetOrdinal("CreatedDate")),
 				ModifiedDate = reader.GetDateTime(reader.GetOrdinal("ModifiedDate")),
 				IsSplit = reader.GetBoolean(reader.GetOrdinal("IsSplit")),

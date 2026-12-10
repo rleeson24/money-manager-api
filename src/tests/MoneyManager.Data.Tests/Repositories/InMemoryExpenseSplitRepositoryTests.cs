@@ -15,14 +15,14 @@ public class InMemoryExpenseSplitRepositoryTests
 		var splits = fixture.CreateExpenseSplitRepository(store);
 		var userId = fixture.SeedUserId;
 
-		var first = await expenses.Create(userId, Expense("Groceries", 30m));
-		var second = await expenses.Create(userId, Expense("Dining", 20m));
+		var first = await expenses.Create(userId, userId, Expense("Groceries", 30m));
+		var second = await expenses.Create(userId, userId, Expense("Dining", 20m));
 		Assert.NotNull(first);
 		Assert.NotNull(second);
 
-		await splits.Create(userId, Split(first!.Expense_I, 18m, 6, "Food"));
-		await splits.Create(userId, Split(first.Expense_I, 12m, 21, "Dinner"));
-		await splits.Create(userId, Split(second!.Expense_I, 20m, 15, "Shirt"));
+		await splits.Create(userId, userId, Split(first!.Expense_I, 18m, 6, "Food"));
+		await splits.Create(userId, userId, Split(first.Expense_I, 12m, 21, "Dinner"));
+		await splits.Create(userId, userId, Split(second!.Expense_I, 20m, 15, "Shirt"));
 
 		var result = await splits.ListByExpenseIds(userId, new[] { first.Expense_I });
 

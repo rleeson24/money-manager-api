@@ -12,7 +12,7 @@ namespace MoneyManager.Data.Repositories
 {
 	/// <summary>
 	/// In-memory mutable store for development. Seeded from MockData; all mutations are process-local.
-	/// Thread-safe for concurrent requests. Expenses are scoped by user id (parity with SQL repositories).
+	/// Thread-safe for concurrent requests. Expenses and splits are scoped by household id.
 	/// </summary>
 	public class InMemoryStore
 	{
@@ -21,6 +21,7 @@ namespace MoneyManager.Data.Repositories
 		private readonly Dictionary<int, Guid> _expenseOwners;
 		private readonly List<ExpenseSplit> _expenseSplits;
 		private readonly List<Category> _categories;
+		private readonly List<HouseholdMember> _householdMembers = new();
 		private readonly ICategoryTreeService _categoryTreeService;
 		private int _nextExpenseId;
 		private int _nextSplitId;
@@ -30,7 +31,23 @@ namespace MoneyManager.Data.Repositories
 		{
 			_categoryTreeService = categoryTreeService;
 			var seedUserId = ResolveSeedUserId(dataOptions.Value.AspireSeedUserId);
-			_expenses = new List<Expense>(MockData.Expenses);
+			_expenses = MockData.Expenses.Select(e => new Expense
+			{
+				Expense_I = e.Expense_I,
+				ExpenseDate = e.ExpenseDate,
+				ExpenseDescription = e.ExpenseDescription,
+				Amount = e.Amount,
+				Currency = e.Currency,
+				PaymentMethod = e.PaymentMethod,
+				Category = e.Category,
+				DatePaid = e.DatePaid,
+				CreatedDateTime = e.CreatedDateTime,
+				ModifiedDateTime = e.ModifiedDateTime,
+				IsSplit = e.IsSplit,
+				ExcludeFromCredit = e.ExcludeFromCredit,
+				CreatedBy = e.CreatedBy,
+				UserId = seedUserId
+			}).ToList();
 			_expenseOwners = new Dictionary<int, Guid>();
 			foreach (var e in _expenses)
 				_expenseOwners[e.Expense_I] = seedUserId;
@@ -51,7 +68,16 @@ namespace MoneyManager.Data.Repositories
 				if (e.Expense_I >= _nextExpenseId)
 					_nextExpenseId = e.Expense_I + 1;
 			}
-			_expenseSplits = new List<ExpenseSplit>(MockData.ExpenseSplits);
+			_expenseSplits = MockData.ExpenseSplits.Select(s => new ExpenseSplit
+			{
+				Id = s.Id,
+				Expense_I = s.Expense_I,
+				Description = s.Description,
+				Amount = s.Amount,
+				Category = s.Category,
+				CreatedDateTime = s.CreatedDateTime,
+				UserId = seedUserId
+			}).ToList();
 			_nextSplitId = _expenseSplits.Count > 0 ? _expenseSplits.Count + 1 : 1;
 			foreach (var s in _expenseSplits)
 			{
@@ -140,35 +166,62 @@ namespace MoneyManager.Data.Repositories
 		private IReadOnlyList<Category> FinalizeCategories(List<Category> categories) =>
 			_categoryTreeService.PrepareForDisplay(categories);
 
-		public IReadOnlyList<PaymentMethod> PaymentMethods => MockData.PaymentMethods;
-
-		public IReadOnlyList<Expense> GetExpensesForUser(Guid userId)
-		{
-			lock (_lock)
-				return _expenses.Where(e => IsOwnedBy(e.Expense_I, userId)).ToList();
-		}
-
-		public Expense? GetExpenseById(int id, Guid userId)
+		public Guid? FindHouseholdId(Guid objectId, string? normalizedEmail)
 		{
 			lock (_lock)
 			{
-				if (!IsOwnedBy(id, userId))
+				var byObjectId = _householdMembers.Find(m => m.ObjectId == objectId);
+				if (byObjectId != null)
+					return byObjectId.HouseholdId;
+				if (string.IsNullOrWhiteSpace(normalizedEmail))
+					return null;
+				return _householdMembers.Find(m => string.Equals(m.Email, normalizedEmail, StringComparison.Ordinal))?.HouseholdId;
+			}
+		}
+
+		public void AddHouseholdMember(Guid objectId, Guid householdId, string? email = null)
+		{
+			lock (_lock)
+			{
+				_householdMembers.RemoveAll(m => m.ObjectId == objectId);
+				_householdMembers.Add(new HouseholdMember
+				{
+					ObjectId = objectId,
+					HouseholdId = householdId,
+					Email = string.IsNullOrWhiteSpace(email) ? null : email.Trim().ToLowerInvariant()
+				});
+			}
+		}
+
+		public IReadOnlyList<PaymentMethod> PaymentMethods => MockData.PaymentMethods;
+
+		public IReadOnlyList<Expense> GetExpensesForUser(Guid householdId)
+		{
+			lock (_lock)
+				return _expenses.Where(e => IsOwnedBy(e.Expense_I, householdId)).ToList();
+		}
+
+		public Expense? GetExpenseById(int id, Guid householdId)
+		{
+			lock (_lock)
+			{
+				if (!IsOwnedBy(id, householdId))
 					return null;
 				return _expenses.Find(e => e.Expense_I == id);
 			}
 		}
 
-		public bool ExpenseOwnedBy(int expenseId, Guid userId)
+		public bool ExpenseOwnedBy(int expenseId, Guid householdId)
 		{
 			lock (_lock)
-				return IsOwnedBy(expenseId, userId);
+				return IsOwnedBy(expenseId, householdId);
 		}
 
-		public List<Expense> GetExpensesFiltered(Guid userId, string? month, int? paymentMethod, bool? datePaidNull, string? currency = null)
+		public List<Expense> GetExpensesFiltered(Guid householdId, string? month, int? paymentMethod, bool? datePaidNull, string? currency = null)
 		{
 			lock (_lock)
 			{
-				var list = _expenses.Where(e => IsOwnedBy(e.Expense_I, userId));
+				var list = _expenses.Where(e => IsOwnedBy(e.Expense_I, householdId));
 				if (!string.IsNullOrEmpty(month))
 					list = list.Where(e => e.ExpenseDate.ToString("yyyy-MM") == month);
 				if (paymentMethod.HasValue)
@@ -181,7 +234,7 @@ namespace MoneyManager.Data.Repositories
 			}
 		}
 
-		public Expense AddExpense(Guid userId, Expense expense)
+		public Expense AddExpense(Guid householdId, Expense expense)
 		{
 			lock (_lock)
 			{
@@ -190,7 +243,7 @@ namespace MoneyManager.Data.Repositories
 				{
 					id = expense.Expense_I;
 					_expenses.Add(expense);
-					_expenseOwners[id] = userId;
+					_expenseOwners[id] = householdId;
 					return expense;
 				}
 				id = _nextExpenseId++;
@@ -207,19 +260,20 @@ namespace MoneyManager.Data.Repositories
 					ModifiedDateTime = expense.ModifiedDateTime,
 					IsSplit = expense.IsSplit,
 					ExcludeFromCredit = expense.ExcludeFromCredit,
+					UserId = expense.UserId,
 					CreatedBy = expense.CreatedBy
 				};
 				_expenses.Add(added);
-				_expenseOwners[id] = userId;
+				_expenseOwners[id] = householdId;
 				return added;
 			}
 		}
 
-		public bool UpdateExpense(int id, Guid userId, Expense expense)
+		public bool UpdateExpense(int id, Guid householdId, Expense expense)
 		{
 			lock (_lock)
 			{
-				if (!IsOwnedBy(id, userId))
+				if (!IsOwnedBy(id, householdId))
 					return false;
 				var idx = _expenses.FindIndex(e => e.Expense_I == id);
 				if (idx < 0) return false;
@@ -228,11 +282,11 @@ namespace MoneyManager.Data.Repositories
 			}
 		}
 
-		public bool RemoveExpense(int id, Guid userId)
+		public bool RemoveExpense(int id, Guid householdId)
 		{
 			lock (_lock)
 			{
-				if (!IsOwnedBy(id, userId))
+				if (!IsOwnedBy(id, householdId))
 					return false;
 				var idx = _expenses.FindIndex(e => e.Expense_I == id);
 				if (idx < 0) return false;
@@ -243,12 +297,12 @@ namespace MoneyManager.Data.Repositories
 			}
 		}
 
-		public int RemoveExpenses(IEnumerable<int> ids, Guid userId)
+		public int RemoveExpenses(IEnumerable<int> ids, Guid householdId)
 		{
 			var idSet = ids.ToHashSet();
 			lock (_lock)
 			{
-				var ownedIds = idSet.Where(id => IsOwnedBy(id, userId)).ToHashSet();
+				var ownedIds = idSet.Where(id => IsOwnedBy(id, householdId)).ToHashSet();
 				var removed = _expenses.RemoveAll(e => ownedIds.Contains(e.Expense_I));
 				foreach (var id in ownedIds)
 					_expenseOwners.Remove(id);
@@ -257,13 +311,13 @@ namespace MoneyManager.Data.Repositories
 			}
 		}
 
-		public int UpdateExpenses(IEnumerable<int> ids, Guid userId, Action<Expense> update)
+		public int UpdateExpenses(IEnumerable<int> ids, Guid householdId, Action<Expense> update)
 		{
 			lock (_lock)
 			{
 				var idSet = ids.ToHashSet();
 				var count = 0;
-				foreach (var e in _expenses.Where(e => idSet.Contains(e.Expense_I) && IsOwnedBy(e.Expense_I, userId)))
+				foreach (var e in _expenses.Where(e => idSet.Contains(e.Expense_I) && IsOwnedBy(e.Expense_I, householdId)))
 				{
 					update(e);
 					count++;
@@ -272,17 +326,17 @@ namespace MoneyManager.Data.Repositories
 			}
 		}
 
-		public IReadOnlyList<ExpenseSplit> GetSplitsByExpenseId(int expense_I, Guid userId)
+		public IReadOnlyList<ExpenseSplit> GetSplitsByExpenseId(int expense_I, Guid householdId)
 		{
 			lock (_lock)
 			{
-				if (!IsOwnedBy(expense_I, userId))
+				if (!IsOwnedBy(expense_I, householdId))
 					return Array.Empty<ExpenseSplit>();
 				return _expenseSplits.Where(s => s.Expense_I == expense_I).OrderBy(s => s.Id).ToList();
 			}
 		}
 
-		public IReadOnlyList<ExpenseSplit> GetSplitsByExpenseIds(IReadOnlyList<int> expenseIds, Guid userId)
+		public IReadOnlyList<ExpenseSplit> GetSplitsByExpenseIds(IReadOnlyList<int> expenseIds, Guid householdId)
 		{
 			lock (_lock)
 			{
@@ -290,28 +344,28 @@ namespace MoneyManager.Data.Repositories
 					return Array.Empty<ExpenseSplit>();
 				var idSet = expenseIds.ToHashSet();
 				return _expenseSplits
-					.Where(s => idSet.Contains(s.Expense_I) && IsOwnedBy(s.Expense_I, userId))
+					.Where(s => idSet.Contains(s.Expense_I) && IsOwnedBy(s.Expense_I, householdId))
 					.OrderBy(s => s.Id)
 					.ToList();
 			}
 		}
 
-		public ExpenseSplit? GetSplitById(int id, Guid userId)
+		public ExpenseSplit? GetSplitById(int id, Guid householdId)
 		{
 			lock (_lock)
 			{
 				var split = _expenseSplits.FirstOrDefault(s => s.Id == id);
-				if (split == null || !IsOwnedBy(split.Expense_I, userId))
+				if (split == null || !IsOwnedBy(split.Expense_I, householdId))
 					return null;
 				return split;
 			}
 		}
 
-		public ExpenseSplit AddSplit(int expense_I, Guid userId, ExpenseSplit split)
+		public ExpenseSplit AddSplit(int expense_I, Guid householdId, ExpenseSplit split)
 		{
 			lock (_lock)
 			{
-				if (!IsOwnedBy(expense_I, userId))
+				if (!IsOwnedBy(expense_I, householdId))
 					throw new InvalidOperationException("Cannot add split for expense not owned by user.");
 				var id = split.Id > 0 ? split.Id : _nextSplitId++;
 				var s = new ExpenseSplit
@@ -321,7 +375,8 @@ namespace MoneyManager.Data.Repositories
 					Description = split.Description,
 					Amount = split.Amount,
 					Category = split.Category,
-					CreatedDateTime = split.CreatedDateTime
+					CreatedDateTime = split.CreatedDateTime,
+					UserId = split.UserId
 				};
 				_expenseSplits.Add(s);
 				if (id >= _nextSplitId) _nextSplitId = id + 1;
@@ -329,12 +384,12 @@ namespace MoneyManager.Data.Repositories
 			}
 		}
 
-		public bool UpdateSplit(int id, Guid userId, ExpenseSplit split)
+		public bool UpdateSplit(int id, Guid householdId, ExpenseSplit split)
 		{
 			lock (_lock)
 			{
 				var existing = _expenseSplits.FirstOrDefault(s => s.Id == id);
-				if (existing == null || !IsOwnedBy(existing.Expense_I, userId))
+				if (existing == null || !IsOwnedBy(existing.Expense_I, householdId))
 					return false;
 				var idx = _expenseSplits.FindIndex(s => s.Id == id);
 				_expenseSplits[idx] = split;
@@ -342,29 +397,29 @@ namespace MoneyManager.Data.Repositories
 			}
 		}
 
-		public bool RemoveSplit(int id, Guid userId)
+		public bool RemoveSplit(int id, Guid householdId)
 		{
 			lock (_lock)
 			{
 				var existing = _expenseSplits.FirstOrDefault(s => s.Id == id);
-				if (existing == null || !IsOwnedBy(existing.Expense_I, userId))
+				if (existing == null || !IsOwnedBy(existing.Expense_I, householdId))
 					return false;
 				return _expenseSplits.RemoveAll(s => s.Id == id) > 0;
 			}
 		}
 
-		public bool RemoveSplitsByExpenseId(int expense_I, Guid userId)
+		public bool RemoveSplitsByExpenseId(int expense_I, Guid householdId)
 		{
 			lock (_lock)
 			{
-				if (!IsOwnedBy(expense_I, userId))
+				if (!IsOwnedBy(expense_I, householdId))
 					return false;
 				_expenseSplits.RemoveAll(s => s.Expense_I == expense_I);
 				return true;
 			}
 		}
 
-		private bool IsOwnedBy(int expenseId, Guid userId) =>
-			_expenseOwners.TryGetValue(expenseId, out var owner) && owner == userId;
+		private bool IsOwnedBy(int expenseId, Guid householdId) =>
+			_expenseOwners.TryGetValue(expenseId, out var owner) && owner == householdId;
 	}
 }

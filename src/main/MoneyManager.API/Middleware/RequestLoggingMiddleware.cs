@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using MoneyManager.API.Infrastructure;
 using MoneyManager.API.Utilities;
 
 namespace MoneyManager.API.Middleware;
@@ -32,19 +33,32 @@ public sealed class RequestLoggingMiddleware
 		}
 		finally
 		{
-			var userId = resolveUserId.Resolve(context.User);
+			var householdId = HouseholdIdHttpContext.TryGet(context);
+			if (householdId == null)
+			{
+				try
+				{
+					var access = await resolveUserId.ResolveAsync(context.User);
+					householdId = access?.HouseholdId;
+				}
+				catch (Exception ex)
+				{
+					_logger.LogWarning(ex, "Household id could not be resolved for request logging.");
+				}
+			}
+
 			var logLevel = context.Response.StatusCode >= 500 ? LogLevel.Error
 				: context.Response.StatusCode >= 400 ? LogLevel.Warning
 				: LogLevel.Information;
 
 			_logger.Log(
 				logLevel,
-				"HTTP {Method} {Path} responded {StatusCode} in {ElapsedMs}ms for user {UserId}",
+				"HTTP {Method} {Path} responded {StatusCode} in {ElapsedMs}ms for household {HouseholdId}",
 				context.Request.Method,
 				context.Request.Path.Value,
 				context.Response.StatusCode,
 				Stopwatch.GetElapsedTime(start).TotalMilliseconds,
-				userId?.ToString() ?? "anonymous");
+				householdId?.ToString() ?? "anonymous");
 		}
 	}
 

@@ -115,7 +115,7 @@ public class ExpenseDomainMapperTests : TestBase<ExpenseDomainMapper>
 		}
 
 		protected override void ExecuteTestMethod() =>
-			_result = SubjectUnderTest.ToDbExpense(_model, UserId);
+			_result = SubjectUnderTest.ToDbExpense(_model, UserId, UserId);
 
 		[Fact]
 		public void MapsExpenseDate() => Assert.Equal(_model.ExpenseDate, _result.ExpenseDate);
@@ -171,7 +171,7 @@ public class ExpenseDomainMapperTests : TestBase<ExpenseDomainMapper>
 				Expense = "No currency",
 				Amount = 10m,
 				Currency = "  "
-			}, UserId);
+			}, UserId, UserId);
 
 		[Fact]
 		public void UsesDefaultCurrencyWhenBlank() =>
@@ -194,7 +194,7 @@ public class ExpenseDomainMapperTests : TestBase<ExpenseDomainMapper>
 				ExpenseDate = new DateTime(2026, 4, 1),
 				Expense = "No creator",
 				Amount = 10m
-			}, UserId);
+			}, UserId, UserId);
 
 		[Fact]
 		public void UsesUserIdWhenCreatedByMissing() =>

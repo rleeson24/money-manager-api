@@ -36,25 +36,25 @@ namespace MoneyManager.Data.Repositories
 			_patchDbUpdateBuilder = patchDbUpdateBuilder;
 		}
 
-		public async Task<Expense?> Get(int id, Guid userId)
+		public async Task<Expense?> Get(int id, Guid householdId)
 		{
-			var db = await GetDb(id, userId);
+			var db = await GetDb(id, householdId);
 			return db != null ? _domainMapper.ToExpense(db) : null;
 		}
 
-		public async Task<IReadOnlyList<Expense>> ListForUser(Guid userId, string? month = null)
+		public async Task<IReadOnlyList<Expense>> ListForUser(Guid householdId, string? month = null)
 		{
-			var listDb = await ListForUserDb(userId, month);
+			var listDb = await ListForUserDb(householdId, month);
 			return listDb.Select(_domainMapper.ToExpense).ToList();
 		}
 
-		public async Task<IReadOnlyList<Expense>> ListForUserWithFilters(Guid userId, int? paymentMethod = null, bool? datePaidNull = null, string? currency = null)
+		public async Task<IReadOnlyList<Expense>> ListForUserWithFilters(Guid householdId, int? paymentMethod = null, bool? datePaidNull = null, string? currency = null)
 		{
 			var result = new List<DbExpense>();
-			var sql = "SELECT * FROM Expenses WHERE UserId = @UserId";
+			var sql = "SELECT * FROM Expenses WHERE HouseholdId = @HouseholdId";
 			var parameters = new List<SqlParameter>
 			{
-				new SqlParameter("@UserId", userId)
+				new SqlParameter("@HouseholdId", householdId)
 			};
 
 			if (paymentMethod.HasValue)
@@ -86,17 +86,17 @@ namespace MoneyManager.Data.Repositories
 			return result.Select(_domainMapper.ToExpense).ToList();
 		}
 
-		public async Task<Expense?> Create(Guid userId, CreateExpenseModel model)
+		public async Task<Expense?> Create(Guid householdId, Guid userId, CreateExpenseModel model)
 		{
-			var db = _domainMapper.ToDbExpense(model, userId);
-			var id = await SaveDb(userId, db);
+			var db = _domainMapper.ToDbExpense(model, householdId, userId);
+			var id = await SaveDb(householdId, db);
 			if (id <= 0) return null;
-			return await Get(id, userId);
+			return await Get(id, householdId);
 		}
 
-		public async Task<UpdateExpenseResult> Update(int id, Guid userId, Expense expense)
+		public async Task<UpdateExpenseResult> Update(int id, Guid householdId, Expense expense)
 		{
-			var existing = await GetDb(id, userId);
+			var existing = await GetDb(id, householdId);
 			if (existing == null) return UpdateExpenseResult.NotFound();
 			if (!ExpenseConcurrency.ModifiedUtcMillisEqual(existing.ModifiedDate, expense.ModifiedDateTime))
 			{
@@ -104,43 +104,43 @@ namespace MoneyManager.Data.Repositories
 				return current != null ? UpdateExpenseResult.Conflict(current) : UpdateExpenseResult.NotFound();
 			}
 			_domainMapper.Update(existing, expense);
-			var rowsAffected = await SaveDb(userId, existing, expense.ModifiedDateTime);
+			var rowsAffected = await SaveDb(householdId, existing, expense.ModifiedDateTime);
 			if (rowsAffected == 0)
 			{
 				var current = _domainMapper.ToExpense(existing);
 				return current != null ? UpdateExpenseResult.Conflict(current) : UpdateExpenseResult.NotFound();
 			}
-			var updated = await Get(id, userId);
+			var updated = await Get(id, householdId);
 			return updated != null ? UpdateExpenseResult.Success(updated) : UpdateExpenseResult.NotFound();
 		}
 
-		public async Task<UpdateExpenseResult> Patch(int id, Guid userId, Dictionary<string, object?> updates, DateTime? expectedModifiedDateTime)
+		public async Task<UpdateExpenseResult> Patch(int id, Guid householdId, Dictionary<string, object?> updates, DateTime? expectedModifiedDateTime)
 		{
 			var updatesCopy = new Dictionary<string, object?>(updates);
 			updatesCopy.Remove(ExpenseFieldNames.ModifiedDateTime);
 			updatesCopy.Remove(ExpenseFieldNames.CreatedDateTime);
-			var success = await UpdateDb(id, userId, updatesCopy, expectedModifiedDateTime);
+			var success = await UpdateDb(id, householdId, updatesCopy, expectedModifiedDateTime);
 			if (!success)
 			{
-				var current = await Get(id, userId);
+				var current = await Get(id, householdId);
 				return current != null ? UpdateExpenseResult.Conflict(current) : UpdateExpenseResult.NotFound();
 			}
-			var updated = await Get(id, userId);
+			var updated = await Get(id, householdId);
 			return updated != null ? UpdateExpenseResult.Success(updated) : UpdateExpenseResult.NotFound();
 		}
 
-		public async Task<bool> Delete(int id, Guid userId)
+		public async Task<bool> Delete(int id, Guid householdId)
 		{
 			var rowsAffected = await _db.ExecuteNonQuery(
-				"DELETE FROM Expenses WHERE Expense_I = @Id AND UserId = @UserId",
+				"DELETE FROM Expenses WHERE Expense_I = @Id AND HouseholdId = @HouseholdId",
 				[
 					new SqlParameter("@Id", id),
-					new SqlParameter("@UserId", userId)
+					new SqlParameter("@HouseholdId", householdId)
 				]);
 			return rowsAffected > 0;
 		}
 
-		public async Task<bool> BulkUpdate(IEnumerable<int> ids, Guid userId, Dictionary<string, object?> updates)
+		public async Task<bool> BulkUpdate(IEnumerable<int> ids, Guid householdId, Dictionary<string, object?> updates)
 		{
 			if (!ids.Any() || !updates.Any())
 				return false;
@@ -149,7 +149,7 @@ namespace MoneyManager.Data.Repositories
 			var setClauses = new List<string>();
 			var parameters = new List<SqlParameter>
 			{
-				new SqlParameter("@UserId", userId)
+				new SqlParameter("@HouseholdId", householdId)
 			};
 
 			if (!_patchDbUpdateBuilder.AppendBulkSetClauses(updates, setClauses, parameters))
@@ -158,36 +158,36 @@ namespace MoneyManager.Data.Repositories
 			setClauses.Add("ModifiedDate = @ModifiedDate");
 			parameters.Add(new SqlParameter("@ModifiedDate", _nowProvider.UtcNow));
 
-			var sql = $"UPDATE Expenses SET {string.Join(", ", setClauses)} WHERE Expense_I IN ({idList}) AND UserId = @UserId";
+			var sql = $"UPDATE Expenses SET {string.Join(", ", setClauses)} WHERE Expense_I IN ({idList}) AND HouseholdId = @HouseholdId";
 
 			var rowsAffected = await _db.ExecuteNonQuery(sql, parameters);
 			return rowsAffected > 0;
 		}
 
-		public async Task<bool> BulkDelete(IEnumerable<int> ids, Guid userId)
+		public async Task<bool> BulkDelete(IEnumerable<int> ids, Guid householdId)
 		{
 			if (!ids.Any())
 				return false;
 
 			var idList = string.Join(",", ids);
-			var sql = $"DELETE FROM Expenses WHERE Expense_I IN ({idList}) AND UserId = @UserId";
+			var sql = $"DELETE FROM Expenses WHERE Expense_I IN ({idList}) AND HouseholdId = @HouseholdId";
 
 			var rowsAffected = await _db.ExecuteNonQuery(sql, [
-				new SqlParameter("@UserId", userId)
+				new SqlParameter("@HouseholdId", householdId)
 			]);
 			return rowsAffected > 0;
 		}
 
-		public async Task<IReadOnlyList<Expense>> ListForUserInDateRange(Guid userId, DateTime fromDate, DateTime toDate, int? paymentMethodId = null)
+		public async Task<IReadOnlyList<Expense>> ListForUserInDateRange(Guid householdId, DateTime fromDate, DateTime toDate, int? paymentMethodId = null)
 		{
 			var result = new List<DbExpense>();
 			// Exclusive end so a time later on the last calendar day (manual entries are stored as local midnight in UTC) is still included.
 			var sql = paymentMethodId.HasValue
-				? "SELECT * FROM Expenses WHERE UserId = @UserId AND ExpenseDate >= @FromDate AND ExpenseDate < @ToDateExclusive AND PaymentMethod = @PaymentMethod ORDER BY ExpenseDate DESC"
-				: "SELECT * FROM Expenses WHERE UserId = @UserId AND ExpenseDate >= @FromDate AND ExpenseDate < @ToDateExclusive ORDER BY ExpenseDate DESC";
+				? "SELECT * FROM Expenses WHERE HouseholdId = @HouseholdId AND ExpenseDate >= @FromDate AND ExpenseDate < @ToDateExclusive AND PaymentMethod = @PaymentMethod ORDER BY ExpenseDate DESC"
+				: "SELECT * FROM Expenses WHERE HouseholdId = @HouseholdId AND ExpenseDate >= @FromDate AND ExpenseDate < @ToDateExclusive ORDER BY ExpenseDate DESC";
 			var parameters = new List<SqlParameter>
 			{
-				new SqlParameter("@UserId", userId),
+				new SqlParameter("@HouseholdId", householdId),
 				new SqlParameter("@FromDate", fromDate.Date),
 				new SqlParameter("@ToDateExclusive", toDate.Date.AddDays(1))
 			};
@@ -202,17 +202,17 @@ namespace MoneyManager.Data.Repositories
 		}
 
 		public async Task<IReadOnlyList<Expense>> SearchForUser(
-			Guid userId,
+			Guid householdId,
 			DateTime fromDate,
 			DateTime toDate,
 			string? search,
 			IReadOnlyList<int>? categoryIds)
 		{
 			var result = new List<DbExpense>();
-			var sql = "SELECT * FROM Expenses WHERE UserId = @UserId AND ExpenseDate >= @FromDate AND ExpenseDate < @ToDateExclusive";
+			var sql = "SELECT * FROM Expenses WHERE HouseholdId = @HouseholdId AND ExpenseDate >= @FromDate AND ExpenseDate < @ToDateExclusive";
 			var parameters = new List<SqlParameter>
 			{
-				new SqlParameter("@UserId", userId),
+				new SqlParameter("@HouseholdId", householdId),
 				new SqlParameter("@FromDate", fromDate.Date),
 				new SqlParameter("@ToDateExclusive", toDate.Date.AddDays(1))
 			};
@@ -250,7 +250,7 @@ namespace MoneyManager.Data.Repositories
 				.Replace("[", "\\[");
 		}
 
-		public async Task<IReadOnlyList<LastImportDatesForPaymentMethod>> GetLastImportDates(Guid userId, IReadOnlyList<int> paymentMethodIds)
+		public async Task<IReadOnlyList<LastImportDatesForPaymentMethod>> GetLastImportDates(Guid householdId, IReadOnlyList<int> paymentMethodIds)
 		{
 			if (paymentMethodIds.Count == 0)
 				return Array.Empty<LastImportDatesForPaymentMethod>();
@@ -258,10 +258,10 @@ namespace MoneyManager.Data.Repositories
 			foreach (var id in paymentMethodIds)
 				dict[id] = (null, null);
 			var idParams = string.Join(",", paymentMethodIds.Select((_, i) => "@pm" + i));
-			var sql = $"SELECT PaymentMethod, MAX(ExpenseDate) AS LatestExpenseDate, MAX(DatePaid) AS LatestDatePaid FROM Expenses WHERE UserId = @UserId AND CreatedBy = @CreatedBy AND PaymentMethod IN ({idParams}) GROUP BY PaymentMethod";
+			var sql = $"SELECT PaymentMethod, MAX(ExpenseDate) AS LatestExpenseDate, MAX(DatePaid) AS LatestDatePaid FROM Expenses WHERE HouseholdId = @HouseholdId AND CreatedBy = @CreatedBy AND PaymentMethod IN ({idParams}) GROUP BY PaymentMethod";
 			var parameters = new List<SqlParameter>
 			{
-				new SqlParameter("@UserId", userId),
+				new SqlParameter("@HouseholdId", householdId),
 				new SqlParameter("@CreatedBy", ExpenseConstants.ImportCreatedBy)
 			};
 			for (var i = 0; i < paymentMethodIds.Count; i++)
@@ -284,14 +284,14 @@ namespace MoneyManager.Data.Repositories
 			}).ToList();
 		}
 
-		private async Task<DbExpense?> GetDb(int id, Guid userId)
+		private async Task<DbExpense?> GetDb(int id, Guid householdId)
 		{
 			var result = default(DbExpense?);
 			await _db.ExecuteReader(
-				"SELECT * FROM Expenses WHERE Expense_I = @Id AND UserId = @UserId",
+				"SELECT * FROM Expenses WHERE Expense_I = @Id AND HouseholdId = @HouseholdId",
 				[
 					new SqlParameter("@Id", id),
-					new SqlParameter("@UserId", userId)
+					new SqlParameter("@HouseholdId", householdId)
 				],
 				async sqlReader =>
 				{
@@ -301,13 +301,13 @@ namespace MoneyManager.Data.Repositories
 			return result;
 		}
 
-		private async Task<List<DbExpense>> ListForUserDb(Guid userId, string? month = null)
+		private async Task<List<DbExpense>> ListForUserDb(Guid householdId, string? month = null)
 		{
 			var result = new List<DbExpense>();
-			var sql = "SELECT * FROM Expenses WHERE UserId = @UserId";
+			var sql = "SELECT * FROM Expenses WHERE HouseholdId = @HouseholdId";
 			var parameters = new List<SqlParameter>
 			{
-				new SqlParameter("@UserId", userId)
+				new SqlParameter("@HouseholdId", householdId)
 			};
 
 			if (!string.IsNullOrEmpty(month))
@@ -326,12 +326,12 @@ namespace MoneyManager.Data.Repositories
 			return result;
 		}
 
-		private async Task<int> SaveDb(Guid userId, DbExpense expense, DateTime? expectedModifiedDateTime = null)
+		private async Task<int> SaveDb(Guid householdId, DbExpense expense, DateTime? expectedModifiedDateTime = null)
 		{
 			if (expense.Expense_I == 0)
 			{
-				var sql = @"INSERT INTO Expenses (ExpenseDate, Expense, Amount, Currency, PaymentMethod, Category, DatePaid, UserId, IsSplit, ExcludeFromCredit, CreatedDate, ModifiedDate, CreatedBy)
-							VALUES (@ExpenseDate, @Expense, @Amount, @Currency, @PaymentMethod, @Category, @DatePaid, @UserId, @IsSplit, @ExcludeFromCredit, @CreatedDate, @ModifiedDate, @CreatedBy);
+				var sql = @"INSERT INTO Expenses (ExpenseDate, Expense, Amount, Currency, PaymentMethod, Category, DatePaid, UserId, HouseholdId, IsSplit, ExcludeFromCredit, CreatedDate, ModifiedDate, CreatedBy)
+							VALUES (@ExpenseDate, @Expense, @Amount, @Currency, @PaymentMethod, @Category, @DatePaid, @UserId, @HouseholdId, @IsSplit, @ExcludeFromCredit, @CreatedDate, @ModifiedDate, @CreatedBy);
 							SELECT CAST(SCOPE_IDENTITY() as int);";
 
 				var now = _nowProvider.UtcNow;
@@ -343,7 +343,8 @@ namespace MoneyManager.Data.Repositories
 					new SqlParameter("@PaymentMethod", (object?)expense.PaymentMethod ?? DBNull.Value),
 					new SqlParameter("@Category", (object?)expense.Category ?? DBNull.Value),
 					new SqlParameter("@DatePaid", (object?)expense.DatePaid ?? DBNull.Value),
-					new SqlParameter("@UserId", userId),
+					new SqlParameter("@UserId", expense.UserId),
+					new SqlParameter("@HouseholdId", expense.HouseholdId),
 					new SqlParameter("@IsSplit", expense.IsSplit),
 					new SqlParameter("@ExcludeFromCredit", expense.ExcludeFromCredit),
 					new SqlParameter("@CreatedDate", now),
@@ -358,7 +359,7 @@ namespace MoneyManager.Data.Repositories
 				SET ExpenseDate = @ExpenseDate, Expense = @Expense, Amount = @Amount, Currency = @Currency,
 					PaymentMethod = @PaymentMethod, Category = @Category, DatePaid = @DatePaid, 
 					IsSplit = @IsSplit, ExcludeFromCredit = @ExcludeFromCredit, ModifiedDate = @ModifiedDate
-				WHERE Expense_I = @Id AND UserId = @UserId
+				WHERE Expense_I = @Id AND HouseholdId = @HouseholdId
 					AND CAST(ModifiedDate AS datetime2(3)) = CAST(@ExpectedModifiedDate AS datetime2(3))";
 
 			var parameters = new List<SqlParameter>
@@ -373,7 +374,7 @@ namespace MoneyManager.Data.Repositories
 				new SqlParameter("@IsSplit", expense.IsSplit),
 				new SqlParameter("@ExcludeFromCredit", expense.ExcludeFromCredit),
 				new SqlParameter("@ModifiedDate", _nowProvider.UtcNow),
-				new SqlParameter("@UserId", userId),
+				new SqlParameter("@HouseholdId", householdId),
 				new SqlParameter("@ExpectedModifiedDate", (object?)expectedModifiedDateTime ?? DBNull.Value)
 			};
 
@@ -381,7 +382,7 @@ namespace MoneyManager.Data.Repositories
 			return rowsAffected;
 		}
 
-		private async Task<bool> UpdateDb(int id, Guid userId, Dictionary<string, object?> updates, DateTime? expectedModifiedDateTime = null)
+		private async Task<bool> UpdateDb(int id, Guid householdId, Dictionary<string, object?> updates, DateTime? expectedModifiedDateTime = null)
 		{
 			if (!updates.Any())
 				return false;
@@ -390,7 +391,7 @@ namespace MoneyManager.Data.Repositories
 			var parameters = new List<SqlParameter>
 			{
 				new SqlParameter("@Id", id),
-				new SqlParameter("@UserId", userId)
+				new SqlParameter("@HouseholdId", householdId)
 			};
 
 			if (!_patchDbUpdateBuilder.AppendPatchSetClauses(updates, setClauses, parameters))
@@ -405,7 +406,7 @@ namespace MoneyManager.Data.Repositories
 				whereConcurrency = " AND CAST(ModifiedDate AS datetime2(3)) = CAST(@ExpectedModifiedDate AS datetime2(3))";
 				parameters.Add(new SqlParameter("@ExpectedModifiedDate", expectedModifiedDateTime.Value));
 			}
-			var sql = $"UPDATE Expenses SET {string.Join(", ", setClauses)} WHERE Expense_I = @Id AND UserId = @UserId{whereConcurrency}";
+			var sql = $"UPDATE Expenses SET {string.Join(", ", setClauses)} WHERE Expense_I = @Id AND HouseholdId = @HouseholdId{whereConcurrency}";
 
 			var rowsAffected = await _db.ExecuteNonQuery(sql, parameters);
 			return rowsAffected > 0;

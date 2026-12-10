@@ -11,6 +11,7 @@ namespace MoneyManager.Data.Models
 		public int? Category { get; set; }
 		public DateTime? DatePaid { get; set; }
 		public Guid UserId { get; set; }
+		public Guid HouseholdId { get; set; }
 		public DateTime CreatedDate { get; set; }
 		public DateTime ModifiedDate { get; set; }
 		public bool IsSplit { get; set; }

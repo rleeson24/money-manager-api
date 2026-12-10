@@ -25,7 +25,7 @@ public class ReportsControllerTests
 		_mediator
 			.Setup(m => m.Send(
 				It.Is<GetBudgetReportQuery>(q =>
-					q.UserId == ControllerTestHelper.DefaultUserId
+					q.HouseholdId == ControllerTestHelper.DefaultUserId
 					&& q.Month == "2026-03"
 					&& q.Currency == CurrencyConstants.Default),
 				It.IsAny<CancellationToken>()))
@@ -59,7 +59,7 @@ public class ReportsControllerTests
 		_mediator
 			.Setup(m => m.Send(
 				It.Is<GetBudgetReportQuery>(q =>
-					q.UserId == ControllerTestHelper.DefaultUserId
+					q.HouseholdId == ControllerTestHelper.DefaultUserId
 					&& q.Month == "2026-03"
 					&& q.Currency == CurrencyConstants.Cop),
 				It.IsAny<CancellationToken>()))
@@ -78,7 +78,7 @@ public class ReportsControllerTests
 		_mediator
 			.Setup(m => m.Send(
 				It.Is<GetBudgetReportExpensesQuery>(q =>
-					q.UserId == ControllerTestHelper.DefaultUserId
+					q.HouseholdId == ControllerTestHelper.DefaultUserId
 					&& q.Month == "2026-03"
 					&& q.Currency == CurrencyConstants.Default
 					&& q.CategoryId == 4
@@ -99,7 +99,7 @@ public class ReportsControllerTests
 		_mediator
 			.Setup(m => m.Send(
 				It.Is<GetBudgetReportExpensesQuery>(q =>
-					q.UserId == ControllerTestHelper.DefaultUserId
+					q.HouseholdId == ControllerTestHelper.DefaultUserId
 					&& q.Month == "2026-03"
 					&& q.Currency == CurrencyConstants.Cop
 					&& q.CategoryId == null

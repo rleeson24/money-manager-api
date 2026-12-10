@@ -25,7 +25,7 @@ public class ExpenseSplitsControllerTests
 	{
 		var splits = new List<ExpenseSplit> { new() { Id = 1, Expense_I = 10, Description = "Part A", Amount = 5m, Category = 2 } };
 		_mediator
-			.Setup(m => m.Send(It.Is<GetExpenseSplitsQuery>(q => q.ExpenseId == 10 && q.UserId == _userId), It.IsAny<CancellationToken>()))
+			.Setup(m => m.Send(It.Is<GetExpenseSplitsQuery>(q => q.ExpenseId == 10 && q.HouseholdId == _userId), It.IsAny<CancellationToken>()))
 			.ReturnsAsync(splits);
 
 		var result = await _controller.GetExpenseSplits(10);
@@ -40,7 +40,7 @@ public class ExpenseSplitsControllerTests
 		var model = new CreateOrUpdateExpenseSplitModel { Expense_I = 10, Description = "Split", Amount = 15m, Category = 3 };
 		var split = new ExpenseSplit { Id = 7, Expense_I = 10, Description = "Split", Amount = 15m, Category = 3 };
 		_mediator
-			.Setup(m => m.Send(It.Is<CreateExpenseSplitCommand>(c => c.UserId == _userId), It.IsAny<CancellationToken>()))
+			.Setup(m => m.Send(It.Is<CreateExpenseSplitCommand>(c => c.HouseholdId == _userId), It.IsAny<CancellationToken>()))
 			.ReturnsAsync(split);
 
 		var result = await _controller.CreateExpenseSplit(model);
@@ -69,7 +69,7 @@ public class ExpenseSplitsControllerTests
 		var model = new CreateOrUpdateExpenseSplitModel { Expense_I = 10, Description = "Updated", Amount = 20m, Category = 4 };
 		var split = new ExpenseSplit { Id = 11, Expense_I = 10, Description = "Updated", Amount = 20m, Category = 4 };
 		_mediator
-			.Setup(m => m.Send(It.Is<UpdateExpenseSplitCommand>(c => c.Id == 11 && c.UserId == _userId), It.IsAny<CancellationToken>()))
+			.Setup(m => m.Send(It.Is<UpdateExpenseSplitCommand>(c => c.Id == 11 && c.HouseholdId == _userId), It.IsAny<CancellationToken>()))
 			.ReturnsAsync(split);
 
 		var result = await _controller.UpdateExpenseSplit(11, model);
@@ -94,7 +94,7 @@ public class ExpenseSplitsControllerTests
 	public async Task DeleteExpenseSplit_WhenSuccessful_ReturnsNoContent()
 	{
 		_mediator
-			.Setup(m => m.Send(It.Is<DeleteExpenseSplitCommand>(c => c.Id == 12 && c.UserId == _userId), It.IsAny<CancellationToken>()))
+			.Setup(m => m.Send(It.Is<DeleteExpenseSplitCommand>(c => c.Id == 12 && c.HouseholdId == _userId), It.IsAny<CancellationToken>()))
 			.ReturnsAsync(true);
 
 		var result = await _controller.DeleteExpenseSplit(12);
@@ -120,7 +120,7 @@ public class ExpenseSplitsControllerTests
 		var request = new ReplaceExpenseSplitsRequest();
 		var splits = new List<ExpenseSplit> { new() { Id = 1, Expense_I = 20, Description = "A", Amount = 10m, Category = 1 } };
 		_mediator
-			.Setup(m => m.Send(It.Is<ReplaceExpenseSplitsCommand>(c => c.ExpenseId == 20 && c.UserId == _userId), It.IsAny<CancellationToken>()))
+			.Setup(m => m.Send(It.Is<ReplaceExpenseSplitsCommand>(c => c.ExpenseId == 20 && c.HouseholdId == _userId), It.IsAny<CancellationToken>()))
 			.ReturnsAsync(ReplaceSplitsResult.Success(splits));
 
 		var result = await _controller.ReplaceExpenseSplits(20, request);

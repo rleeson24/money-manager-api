@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace MoneyManager.Core.Application.Expenses.Queries
 {
-	public record GetExpenseQuery(int Id, Guid UserId) : IRequest<Expense?>;
+	public record GetExpenseQuery(int Id, Guid HouseholdId) : IRequest<Expense?>;
 
 	public class GetExpenseHandler : IRequestHandler<GetExpenseQuery, Expense?>
 	{
@@ -21,7 +21,7 @@ namespace MoneyManager.Core.Application.Expenses.Queries
 
 		public async Task<Expense?> Handle(GetExpenseQuery request, CancellationToken cancellationToken)
 		{
-			return await _repository.Get(request.Id, request.UserId);
+			return await _repository.Get(request.Id, request.HouseholdId);
 		}
 	}
 
@@ -30,7 +30,7 @@ namespace MoneyManager.Core.Application.Expenses.Queries
 		public GetExpenseQueryValidator()
 		{
 			RuleFor(x => x.Id).GreaterThan(0);
-			RuleFor(x => x.UserId).NotEmpty();
+			RuleFor(x => x.HouseholdId).NotEmpty();
 		}
 	}
 }
