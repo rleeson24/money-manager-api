@@ -1,0 +1,7 @@
+title = "Money Manager API"
+
+[allowlist]
+description = "Visual Studio IIS Express config from the initial commit. The directory is gitignored."
+paths = [
+  '''(?:^|/)\.vs/''',
+]
